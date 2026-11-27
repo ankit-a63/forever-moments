@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { CheckCircle2, PanelLeftClose, Sparkles } from 'lucide-react';
@@ -15,7 +15,6 @@ import { VirtualHugButton } from '@/templates/shared/VirtualHugButton';
 interface SpecialSomeoneExperienceProps {
   gift: GiftPayload;
   onCloseCurtains?: () => void;
-  onFinaleViewed?: () => void;
 }
 
 /**
@@ -26,7 +25,7 @@ interface SpecialSomeoneExperienceProps {
  * Room 4: 3D Wax-Sealed Love Letter with Voice Narration
  * Room 5: Promise Contract ("SEALED WITH LOVE") + Virtual Hug + Treat Wheel + Close Curtains
  */
-export function SpecialSomeoneExperience({ gift, onCloseCurtains, onFinaleViewed }: SpecialSomeoneExperienceProps) {
+export function SpecialSomeoneExperience({ gift, onCloseCurtains }: SpecialSomeoneExperienceProps) {
   const data = gift.specialSomeone ?? {
     relationshipType: 'Partner',
     firstMeetingDate: '2023-02-14',
@@ -40,12 +39,6 @@ export function SpecialSomeoneExperience({ gift, onCloseCurtains, onFinaleViewed
   const [room, setRoom] = useState(0);
   const [checkedPromises, setCheckedPromises] = useState<Record<number, boolean>>({});
   const [stamped, setStamped] = useState(false);
-
-  useEffect(() => {
-    if (room !== 4 || !onFinaleViewed) return;
-    const id = window.setTimeout(() => onFinaleViewed(), stamped ? 3000 : 8000);
-    return () => window.clearTimeout(id);
-  }, [room, stamped, onFinaleViewed]);
 
   const elapsed = computeElapsedSince(data.firstMeetingDate);
   const activePromises = data.promises.filter(Boolean);

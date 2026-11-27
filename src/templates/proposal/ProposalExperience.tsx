@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Clock, Heart, Sparkles } from 'lucide-react';
@@ -8,10 +8,9 @@ import { CupidArrowStage } from '@/templates/shared/CupidArrowStage';
 interface ProposalExperienceProps {
   gift: GiftPayload;
   onCloseCurtains?: () => void;
-  onFinaleViewed?: () => void;
 }
 
-export function ProposalExperience({ gift, onCloseCurtains, onFinaleViewed }: ProposalExperienceProps) {
+export function ProposalExperience({ gift, onCloseCurtains }: ProposalExperienceProps) {
   const data = gift.proposal ?? {
     relationshipType: 'Soulmate',
     arrowMessage: 'My heart chose you long ago ♥',
@@ -21,12 +20,6 @@ export function ProposalExperience({ gift, onCloseCurtains, onFinaleViewed }: Pr
   };
 
   const [stage, setStage] = useState<'arrow' | 'buildup' | 'question' | 'yes' | 'later'>('arrow');
-
-  useEffect(() => {
-    if ((stage !== 'yes' && stage !== 'later') || !onFinaleViewed) return;
-    const id = window.setTimeout(() => onFinaleViewed(), 5000);
-    return () => window.clearTimeout(id);
-  }, [stage, onFinaleViewed]);
 
   function handleYes() {
     setStage('yes');

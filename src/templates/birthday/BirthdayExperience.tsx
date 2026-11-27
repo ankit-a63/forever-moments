@@ -12,7 +12,6 @@ import { Tilt3DCard } from '@/components/Tilt3DCard';
 interface BirthdayExperienceProps {
   gift: GiftPayload;
   onCloseCurtains?: () => void;
-  onFinaleViewed?: () => void;
 }
 
 const BALLOON_GRADIENTS = [
@@ -27,7 +26,7 @@ const BALLOON_GRADIENTS = [
  * Pure Birthday Celebration Experience:
  * 3D Gift Box -> 3D Tiered Cake & Candle Blow-Out -> 5 Wish Balloons -> Fairy-Light Polaroids -> Sealed Birthday Card.
  */
-export function BirthdayExperience({ gift, onCloseCurtains, onFinaleViewed }: BirthdayExperienceProps) {
+export function BirthdayExperience({ gift, onCloseCurtains }: BirthdayExperienceProps) {
   const bday = gift.birthday ?? {
     age: '',
     birthdayDate: new Date().toISOString().slice(0, 10),
@@ -44,12 +43,6 @@ export function BirthdayExperience({ gift, onCloseCurtains, onFinaleViewed }: Bi
 
   const [step, setStep] = useState<'unbox' | 'cake' | 'balloons' | 'memories' | 'letter'>('unbox');
   const [popped, setPopped] = useState<boolean[]>([false, false, false, false, false]);
-
-  useEffect(() => {
-    if (step !== 'letter' || !onFinaleViewed) return;
-    const id = window.setTimeout(() => onFinaleViewed(), 5000);
-    return () => window.clearTimeout(id);
-  }, [step, onFinaleViewed]);
   const [countdown, setCountdown] = useState(() => computeElapsedSince(`${bday.birthdayDate}T00:00:00`));
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Award, Eraser, Feather, ShieldCheck, Sparkles } from 'lucide-react';
@@ -10,7 +10,6 @@ import { WaxSealedLetter } from '@/templates/shared/WaxSealedLetter';
 interface FriendshipMuseumExperienceProps {
   gift: GiftPayload;
   onCloseCurtains?: () => void;
-  onFinaleViewed?: () => void;
 }
 
 const ROOM_TITLES = [
@@ -25,7 +24,7 @@ const ROOM_TITLES = [
   'Friendship Certificate',
 ];
 
-export function FriendshipMuseumExperience({ gift, onCloseCurtains, onFinaleViewed }: FriendshipMuseumExperienceProps) {
+export function FriendshipMuseumExperience({ gift, onCloseCurtains }: FriendshipMuseumExperienceProps) {
   const data = gift.friendship ?? {
     friendshipType: 'Best Friends',
     startDate: '2020-01-01',
@@ -48,12 +47,6 @@ export function FriendshipMuseumExperience({ gift, onCloseCurtains, onFinaleView
   };
 
   const [room, setRoom] = useState(0);
-
-  useEffect(() => {
-    if (room !== 8 || !onFinaleViewed) return;
-    const id = window.setTimeout(() => onFinaleViewed(), 5000);
-    return () => window.clearTimeout(id);
-  }, [room, onFinaleViewed]);
   const [knocks, setKnocks] = useState(0);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string>('');
   const sigCanvasRef = useRef<HTMLCanvasElement>(null);

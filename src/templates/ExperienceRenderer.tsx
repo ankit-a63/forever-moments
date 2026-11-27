@@ -18,42 +18,18 @@ interface ExperienceRendererProps {
 export function ExperienceRenderer({ gift, isPreview = false }: ExperienceRendererProps) {
   return (
     <RecipientShell gift={gift} isPreview={isPreview}>
-      {({ closeCurtains, markFinaleViewed }) => {
+      {({ closeCurtains }) => {
         switch (gift.occasion) {
           case 'birthday':
-            return (
-              <BirthdayExperience
-                gift={gift}
-                onCloseCurtains={closeCurtains}
-                onFinaleViewed={markFinaleViewed}
-              />
-            );
+            return <BirthdayExperience gift={gift} onCloseCurtains={closeCurtains} />;
           case 'special-someone':
-            return (
-              <SpecialSomeoneExperience
-                gift={gift}
-                onCloseCurtains={closeCurtains}
-                onFinaleViewed={markFinaleViewed}
-              />
-            );
+            return <SpecialSomeoneExperience gift={gift} onCloseCurtains={closeCurtains} />;
           case 'friendship':
-            return (
-              <FriendshipMuseumExperience
-                gift={gift}
-                onCloseCurtains={closeCurtains}
-                onFinaleViewed={markFinaleViewed}
-              />
-            );
+            return <FriendshipMuseumExperience gift={gift} onCloseCurtains={closeCurtains} />;
           case 'anniversary':
             return <AnniversaryExperience gift={gift} onCloseCurtains={closeCurtains} />;
           case 'proposal':
-            return (
-              <ProposalExperience
-                gift={gift}
-                onCloseCurtains={closeCurtains}
-                onFinaleViewed={markFinaleViewed}
-              />
-            );
+            return <ProposalExperience gift={gift} onCloseCurtains={closeCurtains} />;
           case 'apology':
             return <ApologyExperience gift={gift} />;
           case 'puzzle':

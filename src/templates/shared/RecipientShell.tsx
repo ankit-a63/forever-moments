@@ -18,7 +18,6 @@ interface RecipientShellProps {
     entered: boolean;
     restartKey: number;
     closeCurtains: () => void;
-    markFinaleViewed: () => void;
   }) => ReactNode;
 }
 
@@ -39,15 +38,16 @@ const THEME_STYLES: Record<GiftPayload['theme']['style'], string> = {
 export function RecipientShell({ gift, isPreview = false, onRestart, children }: RecipientShellProps) {
   const [curtainPhase, setCurtainPhase] = useState<'opening-gate' | 'open' | 'closed-finale'>('opening-gate');
   const [curtainsParted, setCurtainsParted] = useState(false);
+  const [curtainOverlayMounted, setCurtainOverlayMounted] = useState(true);
+  const [cardDismissed, setCardDismissed] = useState(false);
+  const [isAnimatingCurtain, setIsAnimatingCurtain] = useState(false);
   const [restartKey, setRestartKey] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [reportSent, setReportSent] = useState(false);
-  const [autoCloseSecs, setAutoCloseSecs] = useState<number | null>(null);
-  const finaleTriggeredRef = useRef(false);
-  const openedAtRef = useRef<number>(0);
-  const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const transitionTimerRef = useRef<number | null>(null);
   const userStoppedMusicRef = useRef(false);
   const hasAutoStartedRef = useRef(false);
 
@@ -60,18 +60,33 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Ensure music stops cleanly if recipient navigates away or component unmounts
+  // Ensure music & curtain timers stop cleanly if recipient navigates away
   useEffect(() => {
     return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
       audioEngine.stop(false);
     };
   }, []);
 
+  const clearTransitionTimer = useCallback(() => {
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+  }, []);
+
+  // Manual close only (no automatic closing timer)
   const handleCloseCurtains = useCallback(() => {
-    setAutoCloseSecs(null);
-    setCurtainsParted(false);
-    setCurtainPhase('closed-finale');
+    if (isAnimatingCurtain) return;
+    clearTransitionTimer();
+    setIsAnimatingCurtain(true);
+    setCurtainsParted(true);
+    setCardDismissed(true);
+    setCurtainOverlayMounted(true);
     audioEngine.stop(true);
+
     try {
       if (document.fullscreenElement) {
         void document.exitFullscreen?.();
@@ -79,43 +94,20 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
     } catch {
       // Ignored
     }
-  }, []);
 
-  const markFinaleViewed = useCallback(() => {
-    if (curtainPhase !== 'open' || finaleTriggeredRef.current) return;
-    finaleTriggeredRef.current = true;
-    setAutoCloseSecs(12);
-  }, [curtainPhase]);
+    // Wait one frame with curtains outside, then glide closed cleanly
+    window.requestAnimationFrame(() => {
+      setCurtainsParted(false);
+    });
 
-  useEffect(() => {
-    if (autoCloseSecs === null || curtainPhase !== 'open') return;
-    if (autoCloseSecs <= 0) {
-      handleCloseCurtains();
-      return;
-    }
-    const id = window.setTimeout(() => {
-      setAutoCloseSecs((s) => (s !== null ? s - 1 : null));
-    }, 1000);
-    return () => window.clearTimeout(id);
-  }, [autoCloseSecs, curtainPhase, handleCloseCurtains]);
-
-  // Auto-detect reaching the bottom end of scrollable experiences (Anniversary, Wedding, Apology, etc.)
-  useEffect(() => {
-    if (curtainPhase !== 'open' || !bottomSentinelRef.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry?.isIntersecting) return;
-        const elapsedMs = Date.now() - openedAtRef.current;
-        if (elapsedMs >= 4000) {
-          markFinaleViewed();
-        }
-      },
-      { threshold: 0.6 },
-    );
-    observer.observe(bottomSentinelRef.current);
-    return () => observer.disconnect();
-  }, [curtainPhase, markFinaleViewed]);
+    const durationMs = reduceMotion ? 120 : 950;
+    transitionTimerRef.current = window.setTimeout(() => {
+      setCurtainPhase('closed-finale');
+      setCardDismissed(false);
+      setIsAnimatingCurtain(false);
+      window.scrollTo({ top: 0 });
+    }, durationMs);
+  }, [clearTransitionTimer, isAnimatingCurtain, reduceMotion]);
 
   // Automatically start gift music once on opening/load unless user paused or stopped it
   useEffect(() => {
@@ -163,20 +155,25 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
     };
   }, [curtainPhase, gift.music, gift.occasion, meta.mood]);
 
-  function handleOpenCurtains() {
-    finaleTriggeredRef.current = false;
+  function openCurtainsSmoothly() {
+    if (isAnimatingCurtain) return;
+    clearTransitionTimer();
     userStoppedMusicRef.current = false;
     hasAutoStartedRef.current = true;
-    openedAtRef.current = Date.now();
-    setAutoCloseSecs(null);
-    setCurtainsParted(true);
-    if (!isPreview && !document.fullscreenElement) {
+    setIsAnimatingCurtain(true);
+    setCardDismissed(true);
+    setCurtainPhase('open');
+    setCurtainOverlayMounted(true);
+    window.scrollTo({ top: 0 });
+
+    if (!isPreview && window.innerWidth >= 768 && !document.fullscreenElement) {
       try {
         void document.documentElement.requestFullscreen?.();
       } catch {
         // Ignored
       }
     }
+
     if (gift.music.enabled) {
       void audioEngine.unlockAndPlayGiftMusic(
         gift.music,
@@ -186,28 +183,27 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
         { loop: true },
       );
     }
+
+    // Small beat to let invite card fade out, then glide velvet curtains open luxuriously
+    const slideDelay = reduceMotion ? 20 : 180;
+    const totalMs = reduceMotion ? 160 : 1450;
+
     window.setTimeout(() => {
-      setCurtainPhase('open');
-    }, 650);
+      setCurtainsParted(true);
+    }, slideDelay);
+
+    transitionTimerRef.current = window.setTimeout(() => {
+      setCurtainOverlayMounted(false);
+      setIsAnimatingCurtain(false);
+    }, totalMs);
+  }
+
+  function handleOpenCurtains() {
+    openCurtainsSmoothly();
   }
 
   function handleReopenFromFinale() {
-    finaleTriggeredRef.current = false;
-    userStoppedMusicRef.current = false;
-    hasAutoStartedRef.current = true;
-    openedAtRef.current = Date.now();
-    setAutoCloseSecs(null);
-    setCurtainsParted(true);
-    if (gift.music.enabled) {
-      void audioEngine.unlockAndPlayGiftMusic(
-        gift.music,
-        gift.occasion,
-        meta.mood,
-        getMergedMusicCatalog(),
-        { loop: true },
-      );
-    }
-    window.setTimeout(() => setCurtainPhase('open'), 650);
+    openCurtainsSmoothly();
   }
 
   function toggleFullscreen() {
@@ -233,8 +229,6 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
     await reportGift(gift.shareCode, reportReason);
     setReportSent(true);
   }
-
-  const showVelvetCurtains = curtainPhase !== 'open';
 
   return (
     <div className={`relative ${isPreview ? 'min-h-full' : 'min-h-dvh'} overflow-x-hidden ${THEME_STYLES[gift.theme.style]}`}>
@@ -270,115 +264,128 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
       <FallingPetals enabled={gift.theme.accentParticles} />
 
       {/* 3D Animated Velvet Stage Curtains ("Parda") */}
-      {showVelvetCurtains && (
-        <div className="relative z-30 flex min-h-[85dvh] flex-col items-center justify-center overflow-hidden px-4 py-10">
+      {curtainOverlayMounted && (
+        <div
+          className={`${
+            curtainPhase === 'open'
+              ? `${isAnimatingCurtain ? 'pointer-events-auto' : 'pointer-events-none'} fixed inset-0 z-30`
+              : 'relative z-30 min-h-[88dvh]'
+          } flex flex-col items-center justify-center overflow-hidden px-4 py-10`}
+        >
           {/* Left Velvet Curtain */}
           <motion.div
             aria-hidden="true"
             initial={false}
-            animate={curtainsParted ? { x: '-104%', skewY: 2 } : { x: '0%', skewY: 0 }}
-            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+            animate={curtainsParted ? { x: '-105%', skewY: 2 } : { x: '0%', skewY: 0 }}
+            transition={{ duration: reduceMotion ? 0.1 : 1.15, ease: [0.22, 1, 0.36, 1] }}
             style={{
               backgroundImage:
                 'repeating-linear-gradient(90deg, #3D071D 0px, #681034 18px, #2E0415 36px, #7A143E 54px)',
             }}
-            className="pointer-events-none fixed inset-y-0 left-0 z-30 w-1/2 border-r-4 border-[#D8B467]/70 shadow-[12px_0_40px_rgba(0,0,0,0.65)]"
+            className="pointer-events-none fixed inset-y-0 left-0 z-30 w-1/2 border-r-4 border-[#D8B467]/80 shadow-[12px_0_45px_rgba(0,0,0,0.7)]"
           />
 
           {/* Right Velvet Curtain */}
           <motion.div
             aria-hidden="true"
             initial={false}
-            animate={curtainsParted ? { x: '104%', skewY: -2 } : { x: '0%', skewY: 0 }}
-            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+            animate={curtainsParted ? { x: '105%', skewY: -2 } : { x: '0%', skewY: 0 }}
+            transition={{ duration: reduceMotion ? 0.1 : 1.15, ease: [0.22, 1, 0.36, 1] }}
             style={{
               backgroundImage:
                 'repeating-linear-gradient(90deg, #7A143E 0px, #2E0415 18px, #681034 36px, #3D071D 54px)',
             }}
-            className="pointer-events-none fixed inset-y-0 right-0 z-30 w-1/2 border-l-4 border-[#D8B467]/70 shadow-[-12px_0_40px_rgba(0,0,0,0.65)]"
+            className="pointer-events-none fixed inset-y-0 right-0 z-30 w-1/2 border-l-4 border-[#D8B467]/80 shadow-[-12px_0_45px_rgba(0,0,0,0.7)]"
           />
 
           {/* Top Golden Valance Pelmet */}
-          <div
+          <motion.div
             aria-hidden="true"
+            animate={{ opacity: curtainsParted ? 0.65 : 1 }}
+            transition={{ duration: 0.6 }}
             className="pointer-events-none fixed inset-x-0 top-0 z-40 h-5 bg-gradient-to-b from-[#D8B467] via-[#A67F35] to-[#59102C] shadow-lg"
           />
 
           {/* Center Keepsake Card Over Curtains */}
-          <div className="relative z-40 w-full max-w-md">
-            <Tilt3DCard maxTilt={10}>
-              <motion.div
-                initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.65 }}
-                className="relative w-full rounded-3xl border-2 border-[#D8B467]/65 bg-[#FFFDF9] p-6 sm:p-9 text-center text-[#181728] shadow-[0_32px_75px_-14px_rgba(0,0,0,0.75)]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="fm-washi-tape absolute -top-3 left-1/2 h-5 w-24 -translate-x-1/2 rounded-sm"
-                />
+          {curtainPhase !== 'open' && !cardDismissed && (
+            <div className="relative z-40 w-full max-w-md">
+              <Tilt3DCard maxTilt={10}>
+                <motion.div
+                  initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.45 }}
+                  className="relative w-full rounded-3xl border-2 border-[#D8B467]/65 bg-[#FFFDF9] p-6 sm:p-9 text-center text-[#181728] shadow-[0_32px_75px_-14px_rgba(0,0,0,0.75)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="fm-washi-tape absolute -top-3 left-1/2 h-5 w-24 -translate-x-1/2 rounded-sm"
+                  />
 
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#5E535D]">
-                  <span className="rounded-full border border-[#ED185F]/35 px-3 py-0.5 text-[#ED185F]">
-                    {curtainPhase === 'closed-finale' ? 'Kept Forever' : 'Private Keepsake'}
-                  </span>
-                  <span className="fm-postage-stamp flex h-11 w-11 items-center justify-center rounded-md">
-                    <Heart className="h-4 w-4 fill-[#ED185F] text-[#ED185F]" />
-                  </span>
-                </div>
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#5E535D]">
+                    <span className="rounded-full border border-[#ED185F]/35 px-3 py-0.5 text-[#ED185F]">
+                      {curtainPhase === 'closed-finale' ? 'Kept Forever' : 'Private Keepsake'}
+                    </span>
+                    <span className="fm-postage-stamp flex h-11 w-11 items-center justify-center rounded-md">
+                      <Heart className="h-4 w-4 fill-[#ED185F] text-[#ED185F]" />
+                    </span>
+                  </div>
 
-                {curtainPhase === 'opening-gate' ? (
-                  <>
-                    <p className="mt-5 text-xs font-bold uppercase tracking-[0.26em] text-[#ED185F]">
-                      {meta.title}
-                    </p>
-                    <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold">
-                      For {gift.recipientName || 'Someone Special'}
-                    </h1>
-                    <p className="mt-2 font-handwriting text-2xl text-[#5E535D]">
-                      Handcrafted with love by {gift.senderName || 'someone special'}
-                    </p>
-
-                    {gift.music.enabled && (
-                      <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FCEBF1] px-3.5 py-1 text-xs font-semibold text-[#ED185F]">
-                        <Music2 className="h-3.5 w-3.5" />
-                        Includes {gift.music.language} soundtrack
+                  {curtainPhase === 'opening-gate' ? (
+                    <>
+                      <p className="mt-5 text-xs font-bold uppercase tracking-[0.26em] text-[#ED185F]">
+                        {meta.title}
                       </p>
-                    )}
+                      <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold">
+                        For {gift.recipientName || 'Someone Special'}
+                      </h1>
+                      <p className="mt-2 font-handwriting text-2xl text-[#5E535D]">
+                        Handcrafted with love by {gift.senderName || 'someone special'}
+                      </p>
 
-                    <button
-                      type="button"
-                      onClick={handleOpenCurtains}
-                      className="fm-cta-pink mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-4 text-base font-bold text-white transition"
-                    >
-                      <Sparkles className="h-4 w-4" />
-                      Open the Curtains (Parda Kholo) →
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p className="mt-5 text-xs font-bold uppercase tracking-[0.26em] text-[#ED185F]">
-                      Curtains Closed
-                    </p>
-                    <h2 className="mt-2 font-display text-4xl font-bold">
-                      Forever in Your Heart
-                    </h2>
-                    <p className="mt-2 font-handwriting text-2xl text-[#5E535D]">
-                      Thank you for opening {gift.senderName || 'this'} surprise, {gift.recipientName || 'special one'}.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleReopenFromFinale}
-                      className="fm-cta-pink mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold text-white"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      Reopen Curtains Anytime
-                    </button>
-                  </>
-                )}
-              </motion.div>
-            </Tilt3DCard>
-          </div>
+                      {gift.music.enabled && (
+                        <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FCEBF1] px-3.5 py-1 text-xs font-semibold text-[#ED185F]">
+                          <Music2 className="h-3.5 w-3.5" />
+                          Includes {gift.music.language} soundtrack
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isAnimatingCurtain}
+                        onClick={handleOpenCurtains}
+                        className="fm-cta-pink mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-4 text-base font-bold text-white transition disabled:opacity-60"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        Open the Curtains (Parda Kholo) →
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-5 text-xs font-bold uppercase tracking-[0.26em] text-[#ED185F]">
+                        Curtains Closed
+                      </p>
+                      <h2 className="mt-2 font-display text-4xl font-bold">
+                        Forever in Your Heart
+                      </h2>
+                      <p className="mt-2 font-handwriting text-2xl text-[#5E535D]">
+                        Thank you for opening {gift.senderName || 'this'} surprise, {gift.recipientName || 'special one'}.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={isAnimatingCurtain}
+                        onClick={handleReopenFromFinale}
+                        className="fm-cta-pink mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold text-white disabled:opacity-60"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        Reopen Curtains Anytime
+                      </button>
+                    </>
+                  )}
+                </motion.div>
+              </Tilt3DCard>
+            </div>
+          )}
         </div>
       )}
 
@@ -428,36 +435,7 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
             </div>
           </div>
 
-          {children({ entered: true, restartKey, closeCurtains: handleCloseCurtains, markFinaleViewed })}
-
-          {/* Graceful Finale Auto-Close Curtain Banner + Bottom Scroll Sentinel */}
-          {autoCloseSecs !== null && (
-            <div className="mx-auto mt-8 max-w-xl px-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D8B467]/55 bg-[#2A0614]/90 px-5 py-3.5 text-xs text-[#FAF6F0] shadow-xl backdrop-blur-md">
-                <span>
-                  Sab dekh liya? <strong className="text-[#F2DFB1]">{autoCloseSecs}s</strong> mein parda apne aap
-                  band ho jayega aur music stop ho jayega.
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAutoCloseSecs(null)}
-                    className="rounded-full border border-white/25 px-3 py-1 font-semibold text-white hover:bg-white/15"
-                  >
-                    Keep Open
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCloseCurtains}
-                    className="rounded-full bg-[#ED185F] px-3.5 py-1 font-bold text-white hover:brightness-110"
-                  >
-                    Close Now
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-          <div ref={bottomSentinelRef} aria-hidden="true" className="h-4 w-full" />
+          {children({ entered: true, restartKey, closeCurtains: handleCloseCurtains })}
         </div>
       )}
 
