@@ -122,7 +122,8 @@ export function deleteLocalDraft(id: string): void {
 }
 
 export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> {
-  const shareCode = rawGift.shareCode || generateSecureShareCode(14);
+  const shareCode = generateSecureShareCode(14);
+  const giftId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
   const expiresAt = addDaysIso(rawGift.privacy.expiryDays || 90);
 
@@ -139,6 +140,7 @@ export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> 
   // Strip plaintext password before persisting anywhere
   const cleanPayload: GiftPayload = {
     ...rawGift,
+    id: giftId,
     shareCode,
     recipientName: sanitizePlainText(rawGift.recipientName, 120),
     senderName: sanitizePlainText(rawGift.senderName, 120),
@@ -301,6 +303,25 @@ export async function fetchPublishedGift(
           gift: data.payload as GiftPayload,
           mode: 'supabase',
         };
+      }
+      // Password-protected or expired rows are hidden by SELECT RLS; check safe public metadata RPC
+      const { data: metaRows } = await supabase.rpc('get_gift_meta', { p_share_code: shareCode });
+      const meta = Array.isArray(metaRows) ? metaRows[0] : metaRows;
+      if (meta) {
+        const now = Date.now();
+        if (new Date(meta.expires_at).getTime() <= now) {
+          return { status: 'expired', mode: 'supabase' };
+        }
+        if (meta.scheduled_unlock_at && new Date(meta.scheduled_unlock_at).getTime() > now) {
+          return {
+            status: 'locked_until',
+            unlockAt: meta.scheduled_unlock_at,
+            mode: 'supabase',
+          };
+        }
+        if (meta.has_password) {
+          return { status: 'password_required', mode: 'supabase' };
+        }
       }
       if (!embeddedGift) {
         return { status: 'not_found', mode: 'supabase' };
