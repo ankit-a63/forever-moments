@@ -19,17 +19,19 @@ export function ExperienceRenderer({ gift, isPreview = false }: ExperienceRender
   return (
     <RecipientShell gift={gift} isPreview={isPreview}>
       {({ closeCurtains }) => {
+        const allowCurtains = gift.occasion === 'friendship' || gift.occasion === 'special-someone';
+        const curtainCloseHandler = allowCurtains ? closeCurtains : undefined;
         switch (gift.occasion) {
           case 'birthday':
-            return <BirthdayExperience gift={gift} onCloseCurtains={closeCurtains} />;
+            return <BirthdayExperience gift={gift} />;
           case 'special-someone':
-            return <SpecialSomeoneExperience gift={gift} onCloseCurtains={closeCurtains} />;
+            return <SpecialSomeoneExperience gift={gift} onCloseCurtains={curtainCloseHandler} />;
           case 'friendship':
-            return <FriendshipMuseumExperience gift={gift} onCloseCurtains={closeCurtains} />;
+            return <FriendshipMuseumExperience gift={gift} onCloseCurtains={curtainCloseHandler} />;
           case 'anniversary':
-            return <AnniversaryExperience gift={gift} onCloseCurtains={closeCurtains} />;
+            return <AnniversaryExperience gift={gift} />;
           case 'proposal':
-            return <ProposalExperience gift={gift} onCloseCurtains={closeCurtains} />;
+            return <ProposalExperience gift={gift} />;
           case 'apology':
             return <ApologyExperience gift={gift} />;
           case 'puzzle':
