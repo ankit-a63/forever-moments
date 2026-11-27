@@ -1,0 +1,42 @@
+:root {
+  /* Core Forever Moments Brand Palette (Warm Stationery + Midnight Plum Cinema) */
+  --fm-navy-950: #151424;
+  --fm-navy-900: #1e1a30;
+  --fm-navy-800: #332c48;
+
+  --fm-plum-950: #1a0f1e;
+  --fm-plum-900: #2a1424;
+
+  --fm-violet: #6b3fa0;
+  --fm-violet-soft: #8a5ec2;
+
+  --fm-rose: #ed185f;
+  --fm-rose-soft: #fcebf1;
+  --fm-coral: #ff5874;
+  --fm-blush: #fff8fa;
+  --fm-blush-deep: #fdf1f4;
+
+  --fm-gold: #d8b467;
+  --fm-gold-soft: #f2dfb1;
+
+  --fm-ivory: #fff8fa;
+  --fm-ivory-deep: #fdf1f4;
+  --fm-cream-paper: #fffdf9;
+  --fm-white: #ffffff;
+
+  /* Semantic UI Tokens */
+  --fm-surface: #ffffff;
+  --fm-surface-muted: #fdf1f4;
+  --fm-text-primary: #181728;
+  --fm-text-secondary: #5e535d;
+  --fm-border-subtle: rgba(24, 23, 40, 0.1);
+  --fm-border-gold: rgba(216, 180, 103, 0.45);
+
+  /* Typography */
+  --fm-font-display: 'Cormorant Garamond', Georgia, serif;
+  --fm-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --fm-font-handwriting: 'Caveat', 'Segoe Script', cursive;
+
+  /* Motion Timing */
+  --fm-ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}

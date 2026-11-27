@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 56" fill="none">
+  <defs>
+    <linearGradient id="fm-emblem-grad" x1="8" y1="14" x2="72" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8B467" />
+      <stop offset="52%" stop-color="#E89BAE" />
+      <stop offset="100%" stop-color="#5B3E96" />
+    </linearGradient>
+    <linearGradient id="fm-emblem-heart" x1="33" y1="8" x2="47" y2="23" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EED59B" />
+      <stop offset="100%" stop-color="#D8B467" />
+    </linearGradient>
+  </defs>
+  <!-- Infinity lemniscate -->
+  <path
+    d="M40 31 C34 21 25.5 16.5 18 18.6 C9.5 21 9.5 41 18 43.4 C25.5 45.5 34 41 40 31 C46 21 54.5 16.5 62 18.6 C70.5 21 70.5 41 62 43.4 C54.5 45.5 46 41 40 31 Z"
+    stroke="url(#fm-emblem-grad)"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Integrated heart jewel -->
+  <path
+    d="M40 16.2 C37.1 12.9 32.5 13.3 32.5 16.9 C32.5 20.1 36.6 22.8 40 25.4 C43.4 22.8 47.5 20.1 47.5 16.9 C47.5 13.3 42.9 12.9 40 16.2 Z"
+    fill="url(#fm-emblem-heart)"
+  />
+  <!-- Sparkle element -->
+  <path
+    d="M62 6 L63.3 10.2 L67.5 11.5 L63.3 12.8 L62 17 L60.7 12.8 L56.5 11.5 L60.7 10.2 Z"
+    fill="#D8B467"
+  />
+  <circle cx="17" cy="11" r="1.6" fill="#E89BAE" fill-opacity="0.85" />
+</svg>
