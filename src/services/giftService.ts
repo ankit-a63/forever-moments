@@ -2,6 +2,7 @@ import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { MUSIC_CATALOG, type MusicTrack } from '@/music/catalog';
 import type { GiftPayload, OccasionSlug, WeddingRsvpRecord } from '@/types/gift';
 import { addDaysIso, computeNextMidnightUnlock } from '@/utils/dates';
+import { encodeGiftForUrl } from '@/utils/shareCodec';
 import {
   generateSecureShareCode,
   hashPasswordLocal,
@@ -229,7 +230,7 @@ export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> 
     }
   }
 
-  // Local Mode (explicitly flagged as local device storage only)
+  // Portable Serverless Mode (works across any device/phone on Vercel + Local Storage backup)
   cleanPayload.storageMode = 'local';
   const localPublished = safeReadJson<Record<string, { gift: GiftPayload; viewCount: number; reported: boolean }>>(
     LOCAL_PUBLISHED_KEY,
@@ -239,17 +240,29 @@ export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> 
   safeWriteJson(LOCAL_PUBLISHED_KEY, localPublished);
   saveDraftLocally(cleanPayload);
 
+  const encoded = await encodeGiftForUrl(cleanPayload);
+  const portableUrl = encoded.token
+    ? `${baseUrl}/s/${shareCode}#g=${encoded.token}`
+    : `${baseUrl}/s/${shareCode}`;
+
+  const photoNotice =
+    encoded.strippedPhotosCount > 0
+      ? ` (${encoded.strippedPhotosCount} heavy photo${encoded.strippedPhotosCount > 1 ? 's' : ''} omitted so the WhatsApp link stays compact.)`
+      : '';
+
   return {
     shareCode,
-    shareUrl: `${baseUrl}/s/${shareCode}`,
+    shareUrl: portableUrl,
     mode: 'local',
     expiresAt,
-    warning:
-      'Local Development Mode: Supabase is not configured. This link works on this browser/device only and is not stored in a remote database.',
+    warning: `Portable Cross-Device Link Active: This private link contains your encrypted gift & music inside the URL so it opens cleanly on any phone on Vercel without needing a backend database.${photoNotice}`,
   };
 }
 
-export async function fetchPublishedGift(shareCode: string): Promise<FetchGiftResult> {
+export async function fetchPublishedGift(
+  shareCode: string,
+  embeddedGift?: GiftPayload | null,
+): Promise<FetchGiftResult> {
   if (!shareCode || !/^[a-zA-Z0-9_-]{6,32}$/.test(shareCode)) {
     return { status: 'not_found', mode: isSupabaseConfigured ? 'supabase' : 'local' };
   }
@@ -263,75 +276,83 @@ export async function fetchPublishedGift(shareCode: string): Promise<FetchGiftRe
         .maybeSingle();
 
       if (error) throw error;
-      if (!data) return { status: 'not_found', mode: 'supabase' };
+      if (data) {
+        const now = Date.now();
+        if (new Date(data.expires_at).getTime() <= now) {
+          return { status: 'expired', mode: 'supabase' };
+        }
 
-      const now = Date.now();
-      if (new Date(data.expires_at).getTime() <= now) {
-        return { status: 'expired', mode: 'supabase' };
-      }
+        if (data.scheduled_unlock_at && new Date(data.scheduled_unlock_at).getTime() > now) {
+          return {
+            status: 'locked_until',
+            unlockAt: data.scheduled_unlock_at,
+            mode: 'supabase',
+          };
+        }
 
-      if (data.scheduled_unlock_at && new Date(data.scheduled_unlock_at).getTime() > now) {
+        if (data.has_password) {
+          return { status: 'password_required', mode: 'supabase' };
+        }
+
+        void supabase.rpc('increment_gift_view', { p_share_code: shareCode });
+
         return {
-          status: 'locked_until',
-          unlockAt: data.scheduled_unlock_at,
+          status: 'ok',
+          gift: data.payload as GiftPayload,
           mode: 'supabase',
         };
       }
-
-      if (data.has_password) {
-        return { status: 'password_required', mode: 'supabase' };
+      if (!embeddedGift) {
+        return { status: 'not_found', mode: 'supabase' };
       }
-
-      // Best-effort view analytics increment
-      void supabase.rpc('increment_gift_view', { p_share_code: shareCode });
-
-      return {
-        status: 'ok',
-        gift: data.payload as GiftPayload,
-        mode: 'supabase',
-      };
     } catch (err) {
       logAppError('supabase_fetch_gift', String(err));
-      return { status: 'not_found', mode: 'supabase' };
+      if (!embeddedGift) {
+        return { status: 'not_found', mode: 'supabase' };
+      }
     }
   }
 
-  // Local Mode lookup
+  // Local Mode or Portable URL Payload lookup
   const localPublished = safeReadJson<Record<string, { gift: GiftPayload; viewCount: number; reported: boolean }>>(
     LOCAL_PUBLISHED_KEY,
     {},
   );
   const entry = localPublished[shareCode];
-  if (!entry) return { status: 'not_found', mode: 'local' };
+  const resolvedGift = entry?.gift ?? (embeddedGift?.shareCode === shareCode ? embeddedGift : null);
+  if (!resolvedGift) return { status: 'not_found', mode: 'local' };
 
   const now = Date.now();
-  if (new Date(entry.gift.expiresAt).getTime() <= now) {
+  if (new Date(resolvedGift.expiresAt).getTime() <= now) {
     return { status: 'expired', mode: 'local' };
   }
 
-  if (entry.gift.privacy.scheduledUnlockAt && new Date(entry.gift.privacy.scheduledUnlockAt).getTime() > now) {
+  if (resolvedGift.privacy.scheduledUnlockAt && new Date(resolvedGift.privacy.scheduledUnlockAt).getTime() > now) {
     return {
       status: 'locked_until',
-      unlockAt: entry.gift.privacy.scheduledUnlockAt,
+      unlockAt: resolvedGift.privacy.scheduledUnlockAt,
       mode: 'local',
     };
   }
 
-  if (entry.gift.privacy.passwordProtected) {
+  if (resolvedGift.privacy.passwordProtected) {
     return { status: 'password_required', mode: 'local' };
   }
 
-  entry.viewCount += 1;
-  safeWriteJson(LOCAL_PUBLISHED_KEY, localPublished);
+  if (entry) {
+    entry.viewCount += 1;
+    safeWriteJson(LOCAL_PUBLISHED_KEY, localPublished);
+  }
 
-  return { status: 'ok', gift: entry.gift, mode: 'local' };
+  return { status: 'ok', gift: resolvedGift, mode: 'local' };
 }
 
 export async function unlockGiftWithPassword(
   shareCode: string,
   passwordAttempt: string,
+  embeddedGift?: GiftPayload | null,
 ): Promise<{ ok: boolean; gift?: GiftPayload; error?: string }> {
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && !embeddedGift) {
     try {
       const { data, error } = await supabase.functions.invoke('verify-gift-password', {
         body: { shareCode, password: passwordAttempt },
@@ -351,16 +372,19 @@ export async function unlockGiftWithPassword(
     {},
   );
   const entry = localPublished[shareCode];
-  if (!entry) return { ok: false, error: 'Gift not found.' };
+  const resolvedGift = entry?.gift ?? (embeddedGift?.shareCode === shareCode ? embeddedGift : null);
+  if (!resolvedGift) return { ok: false, error: 'Gift not found.' };
 
   const attemptHash = await hashPasswordLocal(passwordAttempt, shareCode);
-  if (attemptHash !== entry.gift.privacy.passwordHash) {
+  if (attemptHash !== resolvedGift.privacy.passwordHash) {
     return { ok: false, error: 'Incorrect secret code. Please try again.' };
   }
 
-  entry.viewCount += 1;
-  safeWriteJson(LOCAL_PUBLISHED_KEY, localPublished);
-  return { ok: true, gift: entry.gift };
+  if (entry) {
+    entry.viewCount += 1;
+    safeWriteJson(LOCAL_PUBLISHED_KEY, localPublished);
+  }
+  return { ok: true, gift: resolvedGift };
 }
 
 export async function submitWeddingRsvp(

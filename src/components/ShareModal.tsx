@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, ExternalLink, MessageCircle, QrCode, Share2, ShieldAlert } from 'lucide-react';
+import { Check, Copy, ExternalLink, MessageCircle, QrCode, Share2 } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import type { PublishResult } from '@/services/giftService';
 import { formatReadableDate } from '@/utils/dates';
@@ -19,6 +19,10 @@ export function ShareModal({ open, onClose, result, recipientName, occasionTitle
 
   useEffect(() => {
     if (!result?.shareUrl || !open) return;
+    if (result.shareUrl.length > 2300) {
+      setQrDataUrl('');
+      return;
+    }
     QRCode.toDataURL(result.shareUrl, {
       width: 240,
       margin: 2,
@@ -69,13 +73,13 @@ export function ShareModal({ open, onClose, result, recipientName, occasionTitle
     >
       <div className="space-y-5">
         {result.mode === 'local' && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-950">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <div>
-              <p className="font-semibold">Local Development Mode (This Browser Only)</p>
-              <p className="mt-0.5 text-amber-900/85">
-                Supabase credentials are not configured yet, so this link is stored in your local browser and can
-                only be opened on this device. Connect Supabase in <code>.env</code> for real cross-device links.
+              <p className="font-semibold">Portable Cross-Device Link Ready (Works on Any Phone)</p>
+              <p className="mt-0.5 text-emerald-900/85">
+                {result.warning ||
+                  'Your surprise details, music, and compact memories are packed directly inside this link so it opens on WhatsApp & any mobile browser on Vercel.'}
               </p>
             </div>
           </div>
@@ -108,9 +112,16 @@ export function ShareModal({ open, onClose, result, recipientName, occasionTitle
             {qrDataUrl ? (
               <img src={qrDataUrl} alt="QR code for private gift link" className="h-40 w-40 rounded-xl shadow-sm" />
             ) : (
-              <QrCode className="h-16 w-16 text-navy-800/40" />
+              <div className="flex flex-col items-center py-4 text-navy-800/70">
+                <QrCode className="h-12 w-12 text-navy-800/35" />
+                {result.shareUrl.length > 2300 && (
+                  <p className="mt-2 max-w-[170px] text-[11px] leading-snug">
+                    Photos are embedded in this link — tap <strong>Share via WhatsApp</strong> or <strong>Copy</strong>!
+                  </p>
+                )}
+              </div>
             )}
-            <p className="mt-2 text-xs font-medium text-navy-800/70">Scan to open on mobile</p>
+            <p className="mt-2 text-xs font-medium text-navy-800/70">Scan or send directly</p>
           </div>
 
           <div className="flex flex-col justify-center gap-2.5">
@@ -136,7 +147,7 @@ export function ShareModal({ open, onClose, result, recipientName, occasionTitle
             )}
 
             <a
-              href={`/s/${result.shareCode}`}
+              href={result.shareUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="fm-cta-pink inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white transition"

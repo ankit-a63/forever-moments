@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OCCASIONS, createDefaultGiftPayload } from '@/data/occasions';
 import { MUSIC_CATALOG, filterMusicForOccasion } from '@/music/catalog';
 import { computeElapsedSince } from '@/utils/dates';
+import { decodeGiftFromUrl, encodeGiftForUrl } from '@/utils/shareCodec';
 import {
   generateSecureShareCode,
   isSafeHttpOrMediaUrl,
@@ -70,5 +71,22 @@ describe('Forever Moments Core Logic', () => {
     const future = computeElapsedSince('2026-11-28T12:00:00Z', now);
     expect(future.isFuture).toBe(true);
     expect(future.totalDays).toBe(2);
+  });
+
+  it('encodes and decodes portable gift links cleanly across devices', async () => {
+    const gift = createDefaultGiftPayload('special-someone');
+    gift.shareCode = 'AbCdEf12345678';
+    gift.recipientName = 'Ananya';
+    gift.senderName = 'Ankit';
+    if (gift.specialSomeone) {
+      gift.specialSomeone.arrowMessage = 'Seedha dil tak ♥';
+    }
+    const { token } = await encodeGiftForUrl(gift);
+    expect(token.length).toBeGreaterThan(20);
+    const decoded = await decodeGiftFromUrl(`#g=${token}`, '');
+    expect(decoded).not.toBeNull();
+    expect(decoded?.recipientName).toBe('Ananya');
+    expect(decoded?.senderName).toBe('Ankit');
+    expect(decoded?.specialSomeone?.arrowMessage).toBe('Seedha dil tak ♥');
   });
 });

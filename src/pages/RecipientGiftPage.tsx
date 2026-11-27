@@ -5,6 +5,7 @@ import { fetchPublishedGift, unlockGiftWithPassword } from '@/services/giftServi
 import type { GiftPayload } from '@/types/gift';
 import { ExperienceRenderer } from '@/templates/ExperienceRenderer';
 import { computeElapsedSince, formatReadableDate } from '@/utils/dates';
+import { decodeGiftFromUrl } from '@/utils/shareCodec';
 import { BrandLogo } from '@/components/BrandLogo';
 
 export function RecipientGiftPage() {
@@ -14,6 +15,7 @@ export function RecipientGiftPage() {
     'loading',
   );
   const [gift, setGift] = useState<GiftPayload | null>(null);
+  const [embeddedGift, setEmbeddedGift] = useState<GiftPayload | null>(null);
   const [unlockAt, setUnlockAt] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(() => computeElapsedSince(new Date().toISOString()));
 
@@ -23,7 +25,11 @@ export function RecipientGiftPage() {
 
   useEffect(() => {
     let active = true;
-    fetchPublishedGift(code).then((res) => {
+    (async () => {
+      const decoded = await decodeGiftFromUrl(window.location.hash, window.location.search);
+      if (!active) return;
+      setEmbeddedGift(decoded);
+      const res = await fetchPublishedGift(code, decoded);
       if (!active) return;
       setStatus(res.status);
       if (res.gift) setGift(res.gift);
@@ -31,7 +37,7 @@ export function RecipientGiftPage() {
         setUnlockAt(res.unlockAt);
         setCountdown(computeElapsedSince(res.unlockAt));
       }
-    });
+    })();
     return () => {
       active = false;
     };
@@ -54,7 +60,7 @@ export function RecipientGiftPage() {
     if (!passwordInput.trim()) return;
     setUnlocking(true);
     setPasswordError(null);
-    const res = await unlockGiftWithPassword(code, passwordInput);
+    const res = await unlockGiftWithPassword(code, passwordInput, embeddedGift);
     setUnlocking(false);
     if (res.ok && res.gift) {
       setGift(res.gift);
