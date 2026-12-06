@@ -8,6 +8,8 @@ import { CreatePage } from '@/pages/CreatePage';
 import { PreviewPage } from '@/pages/PreviewPage';
 import { RecipientGiftPage } from '@/pages/RecipientGiftPage';
 import { AdminPage } from '@/pages/AdminPage';
+import { AuthPage } from '@/pages/AuthPage';
+import { MyGiftsPage } from '@/pages/MyGiftsPage';
 
 export function App() {
   return (
@@ -28,6 +30,10 @@ export function App() {
         <Route path="/preview" element={<PreviewPage />} />
         <Route path="/preview/:draftId" element={<PreviewPage />} />
         <Route path="/s/:code" element={<RecipientGiftPage />} />
+        <Route path="/login" element={<AuthPage />} />
+        <Route path="/register" element={<AuthPage />} />
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="/my-gifts" element={<MyGiftsPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

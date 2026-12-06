@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, ExternalLink, MessageCircle, QrCode, Share2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, MessageCircle, Plus, QrCode, Share2 } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import type { PublishResult } from '@/services/giftService';
 import { formatReadableDate } from '@/utils/dates';
@@ -8,12 +8,13 @@ import { formatReadableDate } from '@/utils/dates';
 interface ShareModalProps {
   open: boolean;
   onClose: () => void;
+  onCreateAnother?: () => void;
   result: PublishResult | null;
   recipientName: string;
   occasionTitle: string;
 }
 
-export function ShareModal({ open, onClose, result, recipientName, occasionTitle }: ShareModalProps) {
+export function ShareModal({ open, onClose, onCreateAnother, result, recipientName, occasionTitle }: ShareModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
@@ -155,6 +156,17 @@ export function ShareModal({ open, onClose, result, recipientName, occasionTitle
               <ExternalLink className="h-4 w-4" />
               Open Your Created Page Now →
             </a>
+
+            {onCreateAnother && (
+              <button
+                type="button"
+                onClick={onCreateAnother}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#ED185F]/35 bg-[#FCEBF1]/60 px-4 py-2.5 text-xs font-bold text-[#ED185F] transition hover:bg-[#FCEBF1]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Create Another New Surprise (+ Naya Banayein)
+              </button>
+            )}
           </div>
         </div>
       </div>

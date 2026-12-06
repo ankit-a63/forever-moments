@@ -202,8 +202,10 @@ export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> 
 
       if (fnError) {
         // Fallback direct table insert if Edge Function not deployed yet (RLS permits anon publish)
+        const { data: userRes } = await client.auth.getUser();
         const { error: insertErr } = await client.from('gifts').insert({
           id: cleanPayload.id,
+          user_id: userRes?.user?.id ?? null,
           share_code: shareCode,
           occasion: cleanPayload.occasion,
           recipient_name: cleanPayload.recipientName,
@@ -217,7 +219,8 @@ export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> 
         if (insertErr) throw insertErr;
       }
 
-      saveDraftLocally(cleanPayload);
+      // Clear old unpublished draft so creating a second surprise on the same phone starts clean
+      deleteLocalDraft(rawGift.id);
       return {
         shareCode,
         shareUrl: `${baseUrl}/s/${shareCode}`,
@@ -240,7 +243,7 @@ export async function publishGift(rawGift: GiftPayload): Promise<PublishResult> 
   );
   localPublished[shareCode] = { gift: cleanPayload, viewCount: 0, reported: false };
   safeWriteJson(LOCAL_PUBLISHED_KEY, localPublished);
-  saveDraftLocally(cleanPayload);
+  deleteLocalDraft(rawGift.id);
 
   const encoded = await encodeGiftForUrl(cleanPayload);
   const portableUrl = encoded.token
@@ -586,4 +589,55 @@ export function getMergedMusicCatalog(): MusicTrack[] {
 export function addCustomMusicTrack(track: MusicTrack): void {
   const custom = safeReadJson<MusicTrack[]>(LOCAL_MUSIC_KEY, []);
   safeWriteJson(LOCAL_MUSIC_KEY, [track, ...custom]);
+}
+
+export interface MyGiftSummary {
+  id: string;
+  shareCode: string;
+  occasion: OccasionSlug;
+  recipientName: string;
+  senderName: string;
+  createdAt: string;
+  expiresAt: string;
+  viewCount: number;
+}
+
+export async function fetchMyGifts(): Promise<MyGiftSummary[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data: userRes } = await supabase.auth.getUser();
+  const userId = userRes?.user?.id;
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from('gifts')
+    .select('id, share_code, occasion, recipient_name, sender_name, created_at, expires_at, view_count')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error || !data) return [];
+  return data.map((row) => ({
+    id: row.id,
+    shareCode: row.share_code,
+    occasion: row.occasion as OccasionSlug,
+    recipientName: row.recipient_name,
+    senderName: row.sender_name,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    viewCount: row.view_count,
+  }));
+}
+
+export async function deleteOwnGift(shareCode: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  const { data: userRes } = await supabase.auth.getUser();
+  if (!userRes?.user?.id) return false;
+
+  const { error } = await supabase
+    .from('gifts')
+    .delete()
+    .eq('share_code', shareCode)
+    .eq('user_id', userRes.user.id);
+
+  return !error;
 }

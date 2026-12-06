@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   Cake,
@@ -6,13 +6,16 @@ import {
   Gem,
   Heart,
   HeartHandshake,
+  LogIn,
   Menu,
   Puzzle,
   Sparkles,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { supabase } from '@/services/supabaseClient';
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -39,6 +42,28 @@ const QUICK_OCCASIONS = [
 
 export function MainLayout({ children, showOccasionStrip = true }: MainLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountName, setAccountName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user) {
+        setAccountName(
+          (user.user_metadata?.full_name as string | undefined) || user.email?.split('@')[0] || 'Account',
+        );
+      }
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      setAccountName(
+        user
+          ? (user.user_metadata?.full_name as string | undefined) || user.email?.split('@')[0] || 'Account'
+          : null,
+      );
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#FFF8FA] text-[#181728]">
@@ -64,7 +89,24 @@ export function MainLayout({ children, showOccasionStrip = true }: MainLayoutPro
             ))}
           </nav>
 
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="hidden items-center gap-2.5 lg:flex">
+            {accountName ? (
+              <Link
+                to="/my-gifts"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#ED185F]/25 bg-[#FCEBF1] px-3.5 py-1.5 text-xs font-bold text-[#ED185F] transition hover:bg-[#ED185F] hover:text-white"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                {accountName} · My Surprises
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#181728]/15 bg-white px-3.5 py-1.5 text-xs font-bold text-[#181728] transition hover:border-[#ED185F] hover:text-[#ED185F]"
+              >
+                <LogIn className="h-3.5 w-3.5 text-[#ED185F]" />
+                Login / Register
+              </Link>
+            )}
             <Link
               to="/admin"
               className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#5E535D] transition hover:bg-[#FCEBF1] hover:text-[#181728]"
@@ -72,7 +114,7 @@ export function MainLayout({ children, showOccasionStrip = true }: MainLayoutPro
               Admin
             </Link>
             <Link
-              to="/create"
+              to="/create?new=1"
               className="fm-cta-pink inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-white transition"
             >
               Make a gift · Free
@@ -121,6 +163,23 @@ export function MainLayout({ children, showOccasionStrip = true }: MainLayoutPro
                   {item.label}
                 </Link>
               ))}
+              {accountName ? (
+                <Link
+                  to="/my-gifts"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl bg-[#FCEBF1]/60 px-3 py-2.5 text-base font-bold text-[#ED185F]"
+                >
+                  {accountName} · My Surprises
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl bg-[#FCEBF1]/60 px-3 py-2.5 text-base font-bold text-[#ED185F]"
+                >
+                  Login / Register (Save Surprises)
+                </Link>
+              )}
               <Link
                 to="/admin"
                 onClick={() => setMobileOpen(false)}
@@ -129,7 +188,7 @@ export function MainLayout({ children, showOccasionStrip = true }: MainLayoutPro
                 Admin Dashboard
               </Link>
               <Link
-                to="/create"
+                to="/create?new=1"
                 onClick={() => setMobileOpen(false)}
                 className="fm-cta-pink mt-2 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-base font-bold text-white"
               >

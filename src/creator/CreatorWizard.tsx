@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Eye, Heart, Lock, Music2, Pause, Play, Send, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Eye, Heart, Lock, Music2, Pause, Play, RotateCcw, Send, Sparkles } from 'lucide-react';
 import { Tilt3DCard } from '@/components/Tilt3DCard';
 import { audioEngine } from '@/music/audioEngine';
 import { getMergedMusicCatalog } from '@/services/giftService';
 import { OCCASION_MAP, OCCASIONS, createDefaultGiftPayload } from '@/data/occasions';
 import type { ExpiryDaysOption, GiftPayload, OccasionSlug, ThemeStyleId } from '@/types/gift';
 import {
+  deleteLocalDraft,
   getLatestDraftForOccasion,
   publishGift,
   saveDraftLocally,
@@ -66,10 +67,11 @@ export function CreatorWizard() {
   const initialOccasion: OccasionSlug =
     slug && slug in OCCASION_MAP ? (slug as OccasionSlug) : 'birthday';
   const prefilledName = searchParams.get('for')?.trim() || '';
+  const forceFreshNew = searchParams.get('new') === '1';
 
   const [step, setStep] = useState<number>(slug ? 1 : 0);
   const [gift, setGift] = useState<GiftPayload>(() => {
-    const existing = getLatestDraftForOccasion(initialOccasion);
+    const existing = forceFreshNew ? null : getLatestDraftForOccasion(initialOccasion);
     const base = existing ?? createDefaultGiftPayload(initialOccasion);
     if (prefilledName && !base.recipientName) {
       base.recipientName = prefilledName;
@@ -119,11 +121,22 @@ export function CreatorWizard() {
         ? 'bg-[#FCEBF1]'
         : 'bg-[#F8F1E7]';
 
+  function handleStartFresh(targetOccasion?: OccasionSlug) {
+    audioEngine.stop(true);
+    setSidebarMusicPlaying(false);
+    deleteLocalDraft(gift.id);
+    const fresh = createDefaultGiftPayload(targetOccasion ?? gift.occasion);
+    setGift(fresh);
+    setPublishResult(null);
+    setShareModalOpen(false);
+    setValidationError(null);
+    setStep(targetOccasion ? 1 : 0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function selectOccasion(nextSlug: OccasionSlug) {
-    const existing = getLatestDraftForOccasion(nextSlug);
+    const existing = forceFreshNew ? null : getLatestDraftForOccasion(nextSlug);
     const next = existing ?? createDefaultGiftPayload(nextSlug);
-    if (gift.recipientName && !next.recipientName) next.recipientName = gift.recipientName;
-    if (gift.senderName && !next.senderName) next.senderName = gift.senderName;
     setGift(next);
     setValidationError(null);
     navigate(`/create/${nextSlug}`, { replace: true });
@@ -236,9 +249,19 @@ export function CreatorWizard() {
               </div>
 
               <h1 className="mt-4 font-display text-3xl font-bold text-[#181728]">{meta.title}</h1>
-              <p className="mt-1 font-handwriting text-2xl text-[#5E535D]">
-                {gift.recipientName ? `For ${gift.recipientName}` : 'Auto-saved on your device'}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-handwriting text-2xl text-[#5E535D]">
+                  {gift.recipientName ? `For ${gift.recipientName}` : 'Auto-saved on your device'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleStartFresh(gift.occasion)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#ED185F]/30 bg-white/85 px-3 py-1 text-[11px] font-bold text-[#ED185F] transition hover:bg-[#ED185F] hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Start Fresh New
+                </button>
+              </div>
 
               {/* Vertical Checklist */}
               <ol className="mt-6 space-y-2">
@@ -739,6 +762,7 @@ export function CreatorWizard() {
       <ShareModal
         open={shareModalOpen}
         onClose={() => setShareModalOpen(false)}
+        onCreateAnother={() => handleStartFresh()}
         result={publishResult}
         recipientName={gift.recipientName}
         occasionTitle={meta.title}
