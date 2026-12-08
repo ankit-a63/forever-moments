@@ -74,28 +74,73 @@ export function AuthPage() {
     try {
       if (mode === 'register') {
         const cleanName = fullName.trim();
+        const cleanEmail = email.trim().toLowerCase();
         if (!cleanName) {
           setErrorMsg('Please enter your name.');
           setLoading(false);
           return;
         }
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            data: { full_name: cleanName },
-            emailRedirectTo: `${window.location.origin}/my-gifts`,
-          },
-        });
-        if (error) throw error;
 
-        if (data.session && data.user) {
-          await ensureProfileRow(data.user.id, data.user.email ?? email.trim(), cleanName);
-          confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
-          navigate('/my-gifts', { replace: true });
-        } else {
-          setEmailVerificationSent(true);
+        // Instant registration without email SMTP delay via `register-user` Edge Function
+        const { data: fnData, error: fnError } = await supabase.functions.invoke('register-user', {
+          body: { fullName: cleanName, email: cleanEmail, password },
+        });
+
+        if (fnError) {
+          // Extract friendly JSON error if FunctionsHttpError returned status 400/409
+          let extractedMsg: string | null = null;
+          const ctx = (fnError as { context?: Response }).context;
+          if (ctx && typeof ctx.json === 'function') {
+            try {
+              const payload = (await ctx.json()) as { error?: string };
+              if (payload?.error) extractedMsg = payload.error;
+            } catch {
+              // Ignore body parse failure
+            }
+          }
+          if (extractedMsg) {
+            setErrorMsg(extractedMsg);
+            setLoading(false);
+            return;
+          }
+
+          // Fallback to standard Supabase signUp only if Edge Function unreachable
+          const { data, error } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password,
+            options: {
+              data: { full_name: cleanName },
+              emailRedirectTo: `${window.location.origin}/my-gifts`,
+            },
+          });
+          if (error) throw error;
+          if (data.session && data.user) {
+            await ensureProfileRow(data.user.id, data.user.email ?? cleanEmail, cleanName);
+            confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
+            navigate('/my-gifts', { replace: true });
+          } else {
+            setEmailVerificationSent(true);
+          }
+          return;
         }
+
+        if (fnData && fnData.ok === false) {
+          setErrorMsg(fnData.error || 'Could not create account.');
+          setLoading(false);
+          return;
+        }
+
+        // Log straight in immediately after instant account creation
+        const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (loginErr) throw loginErr;
+        if (loginData.user) {
+          await ensureProfileRow(loginData.user.id, loginData.user.email ?? cleanEmail, cleanName);
+        }
+        confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
+        navigate('/my-gifts', { replace: true });
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
