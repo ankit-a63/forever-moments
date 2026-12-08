@@ -33,11 +33,16 @@ export function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [emailVerificationSent, setEmailVerificationSent] = useState(false);
+  const [resendStatus, setResendStatus] = useState<string | null>(null);
+
+  const requireEmailVerification =
+    (import.meta.env.VITE_EMAIL_VERIFICATION as string | undefined) === 'true';
 
   useEffect(() => {
     setMode(location.pathname.includes('register') ? 'register' : 'login');
     setErrorMsg(null);
     setEmailVerificationSent(false);
+    setResendStatus(null);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -47,7 +52,34 @@ export function AuthPage() {
         navigate('/my-gifts', { replace: true });
       }
     });
+    const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session?.user) {
+        await ensureProfileRow(
+          session.user.id,
+          session.user.email ?? '',
+          (session.user.user_metadata?.full_name as string | undefined) ?? '',
+        );
+        confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
+        navigate('/my-gifts', { replace: true });
+      }
+    });
+    return () => authSub.subscription.unsubscribe();
   }, [navigate]);
+
+  async function handleResendVerification() {
+    if (!supabase || !email.trim()) return;
+    setResendStatus(null);
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: `${window.location.origin}/login` },
+    });
+    setResendStatus(
+      error
+        ? error.message
+        : 'Verification link dubara bhej diya hai — Inbox aur Spam dono check karein!',
+    );
+  }
 
   async function ensureProfileRow(userId: string, userEmail: string, nameValue: string) {
     if (!supabase) return;
@@ -81,66 +113,66 @@ export function AuthPage() {
           return;
         }
 
-        // Instant registration without email SMTP delay via `register-user` Edge Function
-        const { data: fnData, error: fnError } = await supabase.functions.invoke('register-user', {
-          body: { fullName: cleanName, email: cleanEmail, password },
-        });
+        if (!requireEmailVerification) {
+          // Instant registration without email SMTP delay via `register-user` Edge Function
+          const { data: fnData, error: fnError } = await supabase.functions.invoke('register-user', {
+            body: { fullName: cleanName, email: cleanEmail, password },
+          });
 
-        if (fnError) {
-          // Extract friendly JSON error if FunctionsHttpError returned status 400/409
-          let extractedMsg: string | null = null;
-          const ctx = (fnError as { context?: Response }).context;
-          if (ctx && typeof ctx.json === 'function') {
-            try {
-              const payload = (await ctx.json()) as { error?: string };
-              if (payload?.error) extractedMsg = payload.error;
-            } catch {
-              // Ignore body parse failure
+          if (!fnError && !(fnData && fnData.ok === false)) {
+            const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password,
+            });
+            if (loginErr) throw loginErr;
+            if (loginData.user) {
+              await ensureProfileRow(loginData.user.id, loginData.user.email ?? cleanEmail, cleanName);
             }
-          }
-          if (extractedMsg) {
-            setErrorMsg(extractedMsg);
-            setLoading(false);
+            confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
+            navigate('/my-gifts', { replace: true });
             return;
           }
 
-          // Fallback to standard Supabase signUp only if Edge Function unreachable
-          const { data, error } = await supabase.auth.signUp({
-            email: cleanEmail,
-            password,
-            options: {
-              data: { full_name: cleanName },
-              emailRedirectTo: `${window.location.origin}/my-gifts`,
-            },
-          });
-          if (error) throw error;
-          if (data.session && data.user) {
-            await ensureProfileRow(data.user.id, data.user.email ?? cleanEmail, cleanName);
-            confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
-            navigate('/my-gifts', { replace: true });
-          } else {
-            setEmailVerificationSent(true);
+          if (fnError) {
+            let extractedMsg: string | null = null;
+            const ctx = (fnError as { context?: Response }).context;
+            if (ctx && typeof ctx.json === 'function') {
+              try {
+                const payload = (await ctx.json()) as { error?: string };
+                if (payload?.error) extractedMsg = payload.error;
+              } catch {
+                // Ignore body parse failure
+              }
+            }
+            if (extractedMsg) {
+              setErrorMsg(extractedMsg);
+              setLoading(false);
+              return;
+            }
+          } else if (fnData && fnData.ok === false) {
+            setErrorMsg(fnData.error || 'Could not create account.');
+            setLoading(false);
+            return;
           }
-          return;
         }
 
-        if (fnData && fnData.ok === false) {
-          setErrorMsg(fnData.error || 'Could not create account.');
-          setLoading(false);
-          return;
-        }
-
-        // Log straight in immediately after instant account creation
-        const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+        // Standard Supabase signUp flow (sends click-to-verify email via configured Custom SMTP)
+        const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
+          options: {
+            data: { full_name: cleanName },
+            emailRedirectTo: `${window.location.origin}/login`,
+          },
         });
-        if (loginErr) throw loginErr;
-        if (loginData.user) {
-          await ensureProfileRow(loginData.user.id, loginData.user.email ?? cleanEmail, cleanName);
+        if (error) throw error;
+        if (data.session && data.user) {
+          await ensureProfileRow(data.user.id, data.user.email ?? cleanEmail, cleanName);
+          confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
+          navigate('/my-gifts', { replace: true });
+        } else {
+          setEmailVerificationSent(true);
         }
-        confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 } });
-        navigate('/my-gifts', { replace: true });
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -295,19 +327,31 @@ export function AuthPage() {
                     Check Your Email Inbox!
                   </h2>
                   <p className="mt-2 text-xs leading-relaxed text-[#5E535D]">
-                    Humne <strong>{email}</strong> par ek verification link bheja hai. Link confirm karne ke baad{' '}
-                    <strong>Sign In</strong> karein aur apne saare surprises manage karein.
+                    Humne <strong>{email}</strong> par ek verification link bheja hai. Email (aur Spam folder) mein link
+                    click karte hi aapka account verify hokar apne aap login ho jaayega!
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmailVerificationSent(false);
-                      setMode('login');
-                    }}
-                    className="fm-cta-pink mt-5 w-full rounded-full py-3 text-xs font-bold text-white"
-                  >
-                    Go to Sign In →
-                  </button>
+                  {resendStatus && (
+                    <p className="mt-2 text-[11px] font-semibold text-emerald-700">{resendStatus}</p>
+                  )}
+                  <div className="mt-5 flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleResendVerification()}
+                      className="rounded-full border border-[#181728]/15 bg-white py-2.5 text-xs font-bold text-[#181728] hover:border-[#ED185F]"
+                    >
+                      Resend Verification Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailVerificationSent(false);
+                        setMode('login');
+                      }}
+                      className="fm-cta-pink w-full rounded-full py-3 text-xs font-bold text-white"
+                    >
+                      Go to Sign In →
+                    </button>
+                  </div>
                 </motion.div>
               ) : (
                 <AnimatePresence mode="wait">
