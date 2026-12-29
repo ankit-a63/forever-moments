@@ -173,7 +173,16 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
   const meta = OCCASION_MAP[gift.occasion];
   const entranceVariant = getEntranceVariant(gift.occasion);
   const usesVelvetCurtains = entranceVariant === 'velvet-curtain';
-  const copy = ENTRANCE_COPY[entranceVariant];
+  const isPartnerNewYear =
+    gift.occasion === 'new-year' && gift.newYear?.recipientRelation === 'partner';
+  const copy = isPartnerNewYear
+    ? {
+        ...ENTRANCE_COPY[entranceVariant],
+        pill: 'Midnight Love Edition ♥',
+        cta: 'Step Into 2027 With My Heart ♥ →',
+        accentBg: 'from-[#3B0821] via-[#260E35] to-[#12091A]',
+      }
+    : ENTRANCE_COPY[entranceVariant];
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));

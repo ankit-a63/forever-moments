@@ -30,6 +30,8 @@ export type OccasionMood =
   | 'wedding'
   | 'milestone';
 
+export type NewYearRelation = 'partner' | 'best-friend' | 'family' | 'someone-special';
+
 export type ThemeStyleId =
   | 'midnight-velvet'
   | 'champagne-ivory'
@@ -187,8 +189,10 @@ export interface GiftPayload {
     events: WeddingEventItem[];
   };
   newYear?: {
+    recipientRelation?: NewYearRelation;
     targetYear: string;
     midnightHeadline: string;
+    arrowMessage?: string;
     memoriesOfYear: string[];
     resolutions: [string, string, string];
     toastMessage: string;

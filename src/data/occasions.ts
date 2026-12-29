@@ -1,6 +1,110 @@
-import type { GiftPayload, OccasionMetadata, OccasionSlug } from '@/types/gift';
+import type { GiftPayload, NewYearRelation, OccasionMetadata, OccasionSlug } from '@/types/gift';
 import { addDaysIso } from '@/utils/dates';
 import { MUSIC_CATALOG, filterMusicForOccasion } from '@/music/catalog';
+
+export const NEW_YEAR_RELATION_PRESETS: Record<
+  NewYearRelation,
+  {
+    label: string;
+    badge: string;
+    midnightHeadline: string;
+    arrowMessage?: string;
+    memoriesOfYear: string[];
+    resolutions: [string, string, string];
+    toastMessage: string;
+    fortuneWishes: string[];
+  }
+> = {
+  partner: {
+    label: 'Partner / Love (GF / BF)',
+    badge: 'Romantic Love Edition ♥',
+    midnightHeadline: 'Every year gets sweeter because I enter it holding your hand ♥',
+    arrowMessage: 'My very first 2027 wish is always you ♥',
+    memoriesOfYear: [
+      'Every late-night talk that made the whole world feel quiet.',
+      'Your smile that turned my toughest days completely golden.',
+      'Falling even more in love with the little things you do.',
+    ],
+    resolutions: [
+      'More sunset drives, cozy dates & stolen hugs in 2027',
+      'Never going to sleep upset — always choosing us first',
+      'Turning every ordinary weekend into a favorite memory together',
+    ],
+    toastMessage: 'Here is to 365 more days of loving you louder than yesterday ♥',
+    fortuneWishes: [
+      'Candlelight Roof Dinner & Long Midnight Drive',
+      'Surprise Handwritten Notes Every Month',
+      'Unbreakable Trust & Endless Warm Hugs',
+      'Our Best Trip Together Yet in 2027',
+    ],
+  },
+  'best-friend': {
+    label: 'Best Friend / Dost',
+    badge: 'Yaari & Chaos Edition',
+    midnightHeadline: 'New year, same unstoppable duo — let us own 2027!',
+    memoriesOfYear: [
+      'Laughing over nothing at 2 AM when we should have been asleep.',
+      'Turning worst days into hilarious core memories.',
+      'Always having each other’s back without even asking.',
+    ],
+    resolutions: [
+      'Finally taking that trip that keeps dying in the group chat',
+      'Zero fake friends, 100% real loyalty & good food',
+      'Bigger wins and celebrating every single one together',
+    ],
+    toastMessage: 'Cheers to another year of chaos, loyalty & inside jokes!',
+    fortuneWishes: [
+      'Spontaneous Road Trip Unlocked',
+      '2 AM Maggi & Unlimited Chai Treat',
+      'Massive Career Glow-Up in 2027',
+      'Zero Stress, Only Good Vibes',
+    ],
+  },
+  family: {
+    label: 'Family / Parents / Sibling',
+    badge: 'Warmth & Blessings Edition',
+    midnightHeadline: 'Thank you for being my strength & home — Happy New Year 2027!',
+    memoriesOfYear: [
+      'Your constant support and quiet sacrifices behind every step.',
+      'Festivals, laughter at the dinner table, and endless warmth.',
+      'Feeling safe and loved no matter what the year brought.',
+    ],
+    resolutions: [
+      'Always wishing you glowing health, peace & smiles in 2027',
+      'More family dinners, celebrations & quality time together',
+      'Making you proud in every chapter ahead',
+    ],
+    toastMessage: 'With deepest gratitude and love — may 2027 bless our family richly!',
+    fortuneWishes: [
+      'Abundant Health & Peaceful Mornings',
+      'Home Filled With Laughter & Joy',
+      'Success & Grace in Every Endeavor',
+      'Golden Family Memories All Year',
+    ],
+  },
+  'someone-special': {
+    label: 'Someone Special / Crush',
+    badge: 'Midnight Sparkle Edition',
+    midnightHeadline: 'Here is to bright beginnings & unforgettable smiles in 2027!',
+    memoriesOfYear: [
+      'Meeting and sharing conversations that lingered all day.',
+      'Little moments that brightened up this whole year.',
+      'Hoping the coming year brings even more reasons to smile.',
+    ],
+    resolutions: [
+      'More genuine conversations & sweet surprises in 2027',
+      'Chasing bold dreams without fear or hesitation',
+      'Peaceful mornings and happy memories every single month',
+    ],
+    toastMessage: 'Cheers to a radiant 2027 — keep shining just the way you do ✨',
+    fortuneWishes: [
+      'Golden Opportunities & Lucky Breaks',
+      'Coffee Catch-Ups & Good Music',
+      'Dreams Turning Real Right on Time',
+      'Pure Happiness All 12 Months',
+    ],
+  },
+};
 
 export const OCCASIONS: OccasionMetadata[] = [
   {
@@ -409,29 +513,20 @@ export function createDefaultGiftPayload(occasion: OccasionSlug): GiftPayload {
   };
 
   switch (occasion) {
-    case 'new-year':
+    case 'new-year': {
+      const nyPreset = NEW_YEAR_RELATION_PRESETS.partner;
       base.newYear = {
+        recipientRelation: 'partner',
         targetYear: '2027',
-        midnightHeadline: 'Here is to a bold, golden New Year ahead!',
-        memoriesOfYear: [
-          'Every late-night laugh that turned chaos into joy.',
-          'All the small victories we celebrated together.',
-          'Growing kinder, braver, and closer all year long.',
-        ],
-        resolutions: [
-          'More spontaneous adventures & unforgettable trips',
-          'Endless peace, good health & proud milestones',
-          'Always making time for the people who matter most',
-        ],
-        toastMessage: 'Cheers to 365 brand-new pages waiting for us in 2027!',
-        fortuneWishes: [
-          'Golden Opportunities & Peaceful Mornings',
-          'Unexpected Joy Every Single Month',
-          'Dreams Turning Real Right on Schedule',
-          'Unbreakable Bonds & Endless Laughter',
-        ],
+        midnightHeadline: nyPreset.midnightHeadline,
+        arrowMessage: nyPreset.arrowMessage,
+        memoriesOfYear: [...nyPreset.memoriesOfYear],
+        resolutions: [...nyPreset.resolutions],
+        toastMessage: nyPreset.toastMessage,
+        fortuneWishes: [...nyPreset.fortuneWishes],
       };
       break;
+    }
     case 'birthday':
       base.birthday = {
         age: '',

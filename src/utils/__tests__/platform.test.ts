@@ -20,6 +20,7 @@ describe('Forever Moments Core Logic', () => {
     }
     const ny = createDefaultGiftPayload('new-year');
     expect(ny.newYear?.targetYear).toBe('2027');
+    expect(ny.newYear?.recipientRelation).toBe('partner');
   });
 
   it('filters Hindi and English music by occasion and mood automatically', () => {

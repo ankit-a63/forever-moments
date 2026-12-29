@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { GiftPayload } from '@/types/gift';
+import { NEW_YEAR_RELATION_PRESETS } from '@/data/occasions';
+import type { GiftPayload, NewYearRelation } from '@/types/gift';
 
 interface OccasionFieldsProps {
   gift: GiftPayload;
@@ -10,8 +11,90 @@ export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
   switch (gift.occasion) {
     case 'new-year': {
       const ny = gift.newYear!;
+      const activeRelation: NewYearRelation = ny.recipientRelation ?? 'partner';
+      const relationOptions: Array<{
+        id: NewYearRelation;
+        emoji: string;
+        title: string;
+        subtitle: string;
+      }> = [
+        {
+          id: 'partner',
+          emoji: '❤️',
+          title: 'Partner / Love (GF / BF)',
+          subtitle: 'Cupid Arrow, Date Wheel & Love Promises',
+        },
+        {
+          id: 'best-friend',
+          emoji: '🫂',
+          title: 'Best Friend / Dost',
+          subtitle: 'Fireworks, Chaos Recap & Yaari Wheel',
+        },
+        {
+          id: 'family',
+          emoji: '🏡',
+          title: 'Family / Parents',
+          subtitle: 'Golden Blessing Diya & Warm Wishes',
+        },
+        {
+          id: 'someone-special',
+          emoji: '✨',
+          title: 'Someone Special / Crush',
+          subtitle: 'Champagne Toast, Sky Lantern & Fortune Wheel',
+        },
+      ];
+
+      function selectRelation(rel: NewYearRelation) {
+        const preset = NEW_YEAR_RELATION_PRESETS[rel];
+        onChange({
+          ...gift,
+          theme: {
+            ...gift.theme,
+            style: rel === 'partner' ? 'rose-petal' : 'midnight-velvet',
+          },
+          newYear: {
+            recipientRelation: rel,
+            targetYear: ny.targetYear || '2027',
+            midnightHeadline: preset.midnightHeadline,
+            arrowMessage: preset.arrowMessage,
+            memoriesOfYear: [...preset.memoriesOfYear],
+            resolutions: [...preset.resolutions],
+            toastMessage: preset.toastMessage,
+            fortuneWishes: [...preset.fortuneWishes],
+          },
+        });
+      }
+
       return (
         <div className="space-y-5">
+          <div>
+            <p className="mb-2 text-sm font-semibold">
+              Kiske liye bana rahe hain? <span className="text-xs font-normal text-[#5E535D]">(Har option mein bilkul alag interactive scenes!)</span>
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {relationOptions.map((opt) => {
+                const selected = activeRelation === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => selectRelation(opt.id)}
+                    className={`rounded-2xl border p-3.5 text-left transition ${
+                      selected
+                        ? 'border-[#ED185F] bg-[#FCEBF1]/65 ring-2 ring-[#ED185F]/20'
+                        : 'border-navy-950/15 bg-white hover:border-[#ED185F]/50'
+                    }`}
+                  >
+                    <p className="text-sm font-bold text-[#181728]">
+                      {opt.emoji} {opt.title}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#5E535D]">{opt.subtitle}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="ny-year" className="block text-sm font-medium">New Year</label>
@@ -37,9 +120,27 @@ export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
             </div>
           </div>
 
+          {activeRelation === 'partner' && (
+            <div>
+              <label htmlFor="ny-arrow" className="block text-sm font-medium">
+                Romantic Arrow Message (Shown When First 2027 Heart Arrow Hits ♥)
+              </label>
+              <input
+                id="ny-arrow"
+                maxLength={120}
+                value={ny.arrowMessage ?? ''}
+                onChange={(e) => onChange({ ...gift, newYear: { ...ny, arrowMessage: e.target.value } })}
+                placeholder="My very first 2027 wish is always you ♥"
+                className="mt-1 w-full rounded-xl border border-[#ED185F]/35 bg-[#FCEBF1]/35 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+          )}
+
           <div>
             <label htmlFor="ny-toast" className="block text-sm font-medium">
-              Champagne / Midnight Toast Quote (Shown After Glasses Clink)
+              {activeRelation === 'partner'
+                ? 'Midnight Love Quote'
+                : 'Midnight Toast Quote'}
             </label>
             <input
               id="ny-toast"
@@ -52,7 +153,7 @@ export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-semibold">Best Moments From This Year (Year Recap Cards)</p>
+            <p className="mb-2 text-sm font-semibold">Best Moments From This Year</p>
             <div className="space-y-2">
               {ny.memoriesOfYear.map((mem, idx) => (
                 <input
@@ -70,7 +171,11 @@ export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
           </div>
 
           <div>
-            <p className="mb-2 text-sm font-semibold">3 Golden Wishes / Resolutions for {ny.targetYear || '2027'}</p>
+            <p className="mb-2 text-sm font-semibold">
+              {activeRelation === 'partner'
+                ? `3 Romantic Promises for ${ny.targetYear || '2027'}`
+                : `3 Golden Wishes for ${ny.targetYear || '2027'}`}
+            </p>
             <div className="space-y-2">
               {ny.resolutions.map((res, idx) => (
                 <input
