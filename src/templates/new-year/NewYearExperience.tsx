@@ -1,25 +1,23 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   CalendarClock,
-  CheckCircle2,
+  ChevronRight,
+  Fingerprint,
   Flame,
   GlassWater,
   Heart,
+  Lock,
   RotateCw,
   Sparkles,
   Stars,
-  Trophy,
   Wand2,
 } from 'lucide-react';
 import type { GiftPayload, NewYearRelation } from '@/types/gift';
 import { computeElapsedSince } from '@/utils/dates';
-import { Tilt3DCard } from '@/components/Tilt3DCard';
-import { CupidArrowStage } from '@/templates/shared/CupidArrowStage';
-import { DateWheelStage } from '@/templates/shared/DateWheelStage';
+import { ScratchRevealCard } from '@/templates/shared/ScratchRevealCard';
 import { SkyLanternStage } from '@/templates/shared/SkyLanternStage';
-import { VirtualHugButton } from '@/templates/shared/VirtualHugButton';
 import { WaxSealedLetter } from '@/templates/shared/WaxSealedLetter';
 
 interface NewYearExperienceProps {
@@ -40,7 +38,15 @@ const BURST_COLORS: Record<NewYearRelation, string[]> = {
   'someone-special': ['#F2DFB1', '#ED185F', '#38BDF8', '#A78BFA'],
 };
 
+const PLAYFUL_DODGE_QUIPS = [
+  'Nice try 😉 ye button 2027 mein nahi chalega!',
+  'Pakda nahi paoge! Seedha YES dabao ✨',
+  'Error 404: No option disabled for us ♥',
+  'Bhaag gaya! Sirf ek hi sahi jawab hai 💫',
+];
+
 export function NewYearExperience({ gift }: NewYearExperienceProps) {
+  const reduceMotion = useReducedMotion();
   const data = gift.newYear ?? {
     recipientRelation: 'partner' as NewYearRelation,
     targetYear: '2027',
@@ -70,16 +76,33 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
   const isFriend = relation === 'best-friend';
   const isFamily = relation === 'family';
 
-  const [chapter, setChapter] = useState<'fireworks' | 'special' | 'memories' | 'wheel' | 'letter'>('fireworks');
+  const [chapter, setChapter] = useState<'portal' | 'wrapped' | 'game' | 'memories' | 'capsule'>('portal');
+
+  // Biometric Heartbeat Hold Scanner state (Chapter 1 for Partner)
+  const [holdPct, setHoldPct] = useState(0);
+  const [heartbeatUnlocked, setHeartbeatUnlocked] = useState(false);
+  const holdIntervalRef = useRef<number | null>(null);
+
+  // Midnight Fireworks Canvas
   const [bursts, setBursts] = useState<BurstPoint[]>([]);
-  const [clinked, setClinked] = useState(false);
   const [diyaLit, setDiyaLit] = useState(false);
-  const [arrowHitDone, setArrowHitDone] = useState(false);
+  const [clinked, setClinked] = useState(false);
+
+  // Spotify Wrapped Story Slide state (Chapter 2)
+  const [wrappedSlide, setWrappedSlide] = useState(0);
+
+  // Playful Dodging NO Game state (Chapter 3)
+  const [dodgeOffset, setDodgeOffset] = useState({ x: 0, y: 0 });
+  const [dodgeCount, setDodgeCount] = useState(0);
+  const [yesAccepted, setYesAccepted] = useState(false);
+
+  // 3D Flippable Polaroid state (Chapter 4)
+  const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
+
+  // Blessing Wheel state (for someone-special / family)
   const [wheelRotation, setWheelRotation] = useState(0);
   const [spinCount, setSpinCount] = useState(0);
   const [revealedWishes, setRevealedWishes] = useState<number[]>([]);
-  const [checkedPromises, setCheckedPromises] = useState<Record<number, boolean>>({});
-  const [promisesSealed, setPromisesSealed] = useState(false);
 
   const targetIso = `${data.targetYear || '2027'}-01-01T00:00:00`;
   const [countdown, setCountdown] = useState(() => computeElapsedSince(targetIso));
@@ -88,10 +111,42 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
     const id = window.setInterval(() => {
       setCountdown(computeElapsedSince(targetIso));
     }, 1000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (holdIntervalRef.current !== null) window.clearInterval(holdIntervalRef.current);
+    };
   }, [targetIso]);
 
   const palette = BURST_COLORS[relation];
+
+  function startHeartbeatHold() {
+    if (heartbeatUnlocked) return;
+    if (holdIntervalRef.current !== null) window.clearInterval(holdIntervalRef.current);
+    holdIntervalRef.current = window.setInterval(() => {
+      setHoldPct((prev) => {
+        const next = Math.min(100, prev + 8);
+        if (next >= 100) {
+          if (holdIntervalRef.current !== null) {
+            window.clearInterval(holdIntervalRef.current);
+            holdIntervalRef.current = null;
+          }
+          setHeartbeatUnlocked(true);
+          confetti({ particleCount: 120, spread: 95, origin: { y: 0.5 }, colors: palette });
+        }
+        return next;
+      });
+    }, 75);
+  }
+
+  function stopHeartbeatHold() {
+    if (holdIntervalRef.current !== null) {
+      window.clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+    if (!heartbeatUnlocked) {
+      setHoldPct(0);
+    }
+  }
 
   function handleLaunchFirework(e: React.PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -102,7 +157,7 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
     setBursts((prev) => [...prev.slice(-14), { id: Date.now() + Math.random(), xPct, yPct, color }]);
 
     confetti({
-      particleCount: isPartner ? 65 : 55,
+      particleCount: 60,
       spread: 85,
       startVelocity: 32,
       origin: {
@@ -113,16 +168,16 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
     });
   }
 
-  function handleToastClink() {
-    if (clinked) return;
-    setClinked(true);
-    confetti({ particleCount: 95, spread: 90, origin: { y: 0.52 }, colors: palette });
+  function moveDodgeButton() {
+    const nextX = (Math.random() > 0.5 ? 1 : -1) * (55 + Math.floor(Math.random() * 75));
+    const nextY = (Math.random() > 0.5 ? 1 : -1) * (25 + Math.floor(Math.random() * 50));
+    setDodgeOffset({ x: nextX, y: nextY });
+    setDodgeCount((c) => c + 1);
   }
 
-  function handleLightDiya() {
-    if (diyaLit) return;
-    setDiyaLit(true);
-    confetti({ particleCount: 90, spread: 85, origin: { y: 0.55 }, colors: ['#FDE68A', '#F59E0B', '#FFFFFF'] });
+  function handleAcceptYes() {
+    setYesAccepted(true);
+    confetti({ particleCount: 130, spread: 100, origin: { y: 0.55 }, colors: palette });
   }
 
   function handleSpinFortune() {
@@ -136,45 +191,87 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
     }, 650);
   }
 
-  const allPromisesChecked = data.resolutions.every((_, i) => Boolean(checkedPromises[i]));
+  const wrappedSlides = isPartner
+    ? [
+        {
+          eyebrow: '2026 LOVE WRAPPED · CHAPTER 01',
+          bigStat: '365 Days',
+          headline: `One Plot Twist Made Everything Better: You, ${gift.recipientName || 'My Love'}`,
+          sub: data.memoriesOfYear[0] || 'Every quiet call & midnight smile stayed my favorite highlight.',
+          bg: 'from-[#4A0B2B] via-[#2B0C30] to-[#140A1E]',
+        },
+        {
+          eyebrow: '2026 LOVE WRAPPED · CHAPTER 02',
+          bigStat: '∞ Moments',
+          headline: 'Your Smile = My Favorite Safe Place',
+          sub: data.memoriesOfYear[1] || 'Turning even the hardest days soft just by showing up.',
+          bg: 'from-[#2A0E38] via-[#4D1135] to-[#160A1E]',
+        },
+        {
+          eyebrow: 'TOP VIBE OF THE YEAR',
+          bigStat: '#1 Always',
+          headline: data.toastMessage || `My Favorite Human Going Into ${data.targetYear}`,
+          sub: data.memoriesOfYear[2] || 'Here is to choosing each other again in every chapter of 2027.',
+          bg: 'from-[#3B170E] via-[#4E0D2D] to-[#150A1B]',
+        },
+      ]
+    : [
+        {
+          eyebrow: isFriend ? '2026 CHAOS WRAPPED' : '2026 YEAR IN REVIEW',
+          bigStat: '365 Days',
+          headline: isFriend
+            ? `Certified Unstoppable With ${gift.recipientName || 'You'}`
+            : `Thank You For Making This Year Bright, ${gift.recipientName || 'Friend'}`,
+          sub: data.memoriesOfYear[0] || 'Hours of laughter and stories worth keeping forever.',
+          bg: 'from-[#1F1746] via-[#3A144D] to-[#110C22]',
+        },
+        {
+          eyebrow: 'CORE MEMORY UNLOCKED',
+          bigStat: '100% Real',
+          headline: isFriend ? 'Zero Filter, Pure Loyalty' : 'Moments That Stayed Golden',
+          sub: data.memoriesOfYear[1] || 'Always backing each other up when it counted.',
+          bg: 'from-[#112A3E] via-[#23194D] to-[#0D1022]',
+        },
+        {
+          eyebrow: `ENTERING ${data.targetYear}`,
+          bigStat: 'Level Up',
+          headline: data.toastMessage || `Next Chapter Starts Right Now!`,
+          sub: data.memoriesOfYear[2] || 'Wishing you bigger wins, calm mornings & laughter.',
+          bg: 'from-[#2E1F0F] via-[#3E1635] to-[#120D1D]',
+        },
+      ];
 
-  const chapterTabs = isPartner
+  const tabs = isPartner
     ? ([
-        ['fireworks', '01 · Love Sky'],
-        ['special', '02 · First 2027 Arrow'],
-        ['memories', '03 · Our Moments'],
-        ['wheel', `04 · 2027 Dates & Promises`],
-        ['letter', '05 · Sealed Love Note'],
+        ['portal', '01 · Heartbeat Sync'],
+        ['wrapped', '02 · Love Wrapped'],
+        ['game', '03 · 2027 Question ♥'],
+        ['memories', '04 · Flip Polaroids & Scratch'],
+        ['capsule', '05 · 2027 Love Capsule'],
       ] as const)
     : isFriend
       ? ([
-          ['fireworks', '01 · Midnight Sky'],
-          ['special', '02 · Yaari Toast & Lantern'],
-          ['memories', '03 · Chaos Archive'],
-          ['wheel', `04 · ${data.targetYear} Dares Wheel`],
-          ['letter', '05 · Sealed Note'],
+          ['portal', '01 · Midnight Sky'],
+          ['wrapped', '02 · Chaos Wrapped'],
+          ['game', '03 · Trip Pact Game'],
+          ['memories', '04 · Flip Polaroids & Scratch'],
+          ['capsule', '05 · 2027 Yaari Capsule'],
         ] as const)
-      : isFamily
-        ? ([
-            ['fireworks', '01 · New Year Sky'],
-            ['special', '02 · Blessing Diya & Lantern'],
-            ['memories', '03 · Family Moments'],
-            ['wheel', `04 · ${data.targetYear} Blessings`],
-            ['letter', '05 · Gratitude Letter'],
-          ] as const)
-        : ([
-            ['fireworks', '01 · Midnight Sky'],
-            ['special', '02 · Champagne & Lantern'],
-            ['memories', '03 · Year Recap'],
-            ['wheel', `04 · ${data.targetYear} Blessings`],
-            ['letter', '05 · New Year Letter'],
-          ] as const);
+      : ([
+          ['portal', isFamily ? '01 · Blessing Diya' : '01 · Midnight Sky'],
+          ['wrapped', '02 · Year Wrapped'],
+          ['game', isFamily ? '03 · Lantern & Blessings' : '03 · Toast & Wheel'],
+          ['memories', '04 · Flip Polaroids & Scratch'],
+          ['capsule', `05 · ${data.targetYear} Letter`],
+        ] as const);
+
+  const activeSlide = wrappedSlides[wrappedSlide] ?? wrappedSlides[0];
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      {/* Bespoke Relation-Aware Chapter Dock */}
+      {/* Navigation Dock */}
       <div className="mx-auto mb-8 flex max-w-3xl flex-wrap justify-center gap-1.5 rounded-2xl border border-[#F2DFB1]/25 bg-white/5 p-2 backdrop-blur-md">
-        {chapterTabs.map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -192,32 +289,29 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
         ))}
       </div>
 
-      {/* Stage 1: Midnight Fireworks / Love Sky */}
-      {chapter === 'fireworks' && (
+      {/* ===================================================================== */}
+      {/* CHAPTER 1: BIOMETRIC HEARTBEAT SYNC (PARTNER) OR SKY/DIYA PORTAL     */}
+      {/* ===================================================================== */}
+      {chapter === 'portal' && (
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           className={`space-y-6 rounded-3xl border p-6 sm:p-9 text-center text-white shadow-2xl backdrop-blur-xl ${
             isPartner
-              ? 'border-[#FF8FAB]/45 bg-[radial-gradient(circle_at_50%_15%,rgba(237,24,95,0.28),rgba(20,10,24,0.94)_72%)]'
+              ? 'border-[#FF8FAB]/45 bg-[radial-gradient(circle_at_50%_18%,rgba(237,24,95,0.32),rgba(18,8,24,0.95)_74%)]'
               : 'border-[#D8B467]/45 bg-[#120E24]/90'
           }`}
         >
           <p className="inline-flex items-center gap-2 rounded-full border border-[#F2DFB1]/35 bg-[#F2DFB1]/10 px-4 py-1 text-xs font-bold uppercase tracking-[0.24em] text-[#F2DFB1]">
             {isPartner ? <Heart className="h-3.5 w-3.5 fill-[#ED185F] text-[#ED185F]" /> : <CalendarClock className="h-3.5 w-3.5" />}
-            {isPartner ? `Our Love Story · ${data.targetYear}` : `Happy New Year ${data.targetYear}`}
+            {isPartner ? `Private 2027 Portal · ${gift.recipientName || 'My Love'}` : `Happy New Year ${data.targetYear}`}
           </p>
 
           <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight">
-            {data.midnightHeadline || `Happy New Year ${data.targetYear}, ${gift.recipientName || 'Special One'}!`}
+            {data.midnightHeadline}
           </h2>
-          <p className="font-handwriting text-2xl text-[#FF8FAB]">
-            {isPartner
-              ? `Crafted with all my heart for ${gift.recipientName || 'you'}, ${gift.senderName ? `from ${gift.senderName} ♥` : 'my forever'}`
-              : `Specially crafted for ${gift.recipientName || 'you'} by ${gift.senderName || 'someone who cares'}`}
-          </p>
 
-          {countdown.isFuture ? (
+          {countdown.isFuture && (
             <div className="mx-auto grid max-w-md grid-cols-4 gap-2.5">
               {[
                 ['Days', countdown.totalDays],
@@ -231,471 +325,471 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="mx-auto w-fit rounded-full border border-[#F2DFB1]/50 bg-gradient-to-r from-[#ED185F]/35 to-[#D8B467]/30 px-6 py-2 text-sm font-bold text-[#F2DFB1]">
-              {isPartner
-                ? `♥ Entering ${data.targetYear} Together — My Favorite Forever ♥`
-                : `✨ ${data.targetYear} Has Arrived — Light Up the Sky!`}
-            </div>
           )}
 
-          {/* Tap-Anywhere Fireworks Sky */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Tap anywhere in the night sky to launch fireworks"
-            onPointerDown={handleLaunchFirework}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                confetti({ particleCount: 70, spread: 90, origin: { y: 0.45 }, colors: palette });
-                setBursts((prev) => [
-                  ...prev.slice(-14),
-                  { id: Date.now(), xPct: 50, yPct: 38, color: palette[prev.length % palette.length] },
-                ]);
-              }
-            }}
-            className={`relative h-64 w-full cursor-crosshair overflow-hidden rounded-2xl border select-none ${
-              isPartner
-                ? 'border-[#FF8FAB]/45 bg-[radial-gradient(circle_at_50%_100%,#450A2B_0%,#12081B_72%)]'
-                : 'border-[#D8B467]/40 bg-[radial-gradient(circle_at_50%_100%,#2A1748_0%,#0C0A1D_72%)]'
-            }`}
-          >
-            {bursts.map((b) => (
-              <motion.div
-                key={b.id}
-                initial={{ scale: 0.2, opacity: 1 }}
-                animate={{ scale: 1.45, opacity: 0.9 }}
-                transition={{ duration: 0.55 }}
-                style={{ left: `${b.xPct}%`, top: `${b.yPct}%` }}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-              >
-                {isPartner ? (
-                  <Heart
-                    style={{ color: b.color, fill: b.color, filter: `drop-shadow(0 0 12px ${b.color})` }}
-                    className="h-5 w-5"
-                  />
-                ) : (
-                  <span
-                    style={{ boxShadow: `0 0 26px 8px ${b.color}` }}
-                    className="block h-3 w-3 rounded-full bg-white"
-                  />
-                )}
-              </motion.div>
-            ))}
+          {isPartner ? (
+            <div className="mx-auto max-w-md space-y-5 rounded-3xl border border-[#FF8FAB]/30 bg-white/5 p-6">
+              {!heartbeatUnlocked ? (
+                <>
+                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#F2DFB1]">
+                    Biometric Heartbeat Unlock
+                  </p>
+                  <p className="text-sm text-white/80">
+                    Apna angutha / finger neeche Heart Scanner par **hold** karke rakhein jab tak 100% sync na ho jaaye ♥
+                  </p>
 
-            <svg
-              viewBox="0 0 600 90"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full text-[#060510]"
-              aria-hidden="true"
-            >
-              <path
-                d="M0,90 L0,52 L35,52 L35,28 L68,28 L68,58 L95,58 L95,20 L132,20 L132,48 L175,48 L175,14 L212,14 L212,60 L255,60 L255,30 L292,30 L292,50 L335,50 L335,18 L372,18 L372,56 L420,56 L420,25 L468,25 L468,54 L515,54 L515,22 L558,22 L558,48 L600,48 L600,90 Z"
-                fill="currentColor"
-              />
-            </svg>
+                  <div className="relative mx-auto flex h-36 w-36 items-center justify-center">
+                    <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90">
+                      <circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,0.12)" strokeWidth="6" fill="none" />
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="52"
+                        stroke="#ED185F"
+                        strokeWidth="6"
+                        fill="none"
+                        strokeLinecap="round"
+                        strokeDasharray={327}
+                        strokeDashoffset={327 - (327 * holdPct) / 100}
+                      />
+                    </svg>
+                    <motion.button
+                      type="button"
+                      onPointerDown={startHeartbeatHold}
+                      onPointerUp={stopHeartbeatHold}
+                      onPointerLeave={stopHeartbeatHold}
+                      onPointerCancel={stopHeartbeatHold}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          setHoldPct(100);
+                          setHeartbeatUnlocked(true);
+                          confetti({ particleCount: 110, spread: 90, colors: palette });
+                        }
+                      }}
+                      whileTap={{ scale: 0.94 }}
+                      aria-label="Touch and hold to sync heartbeats for 2027"
+                      className="flex h-24 w-24 select-none flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#ED185F] to-[#9B1B4E] text-white shadow-[0_0_32px_rgba(237,24,95,0.7)]"
+                    >
+                      <Fingerprint className="h-9 w-9" />
+                      <span className="mt-1 text-[10px] font-bold">{holdPct}%</span>
+                    </motion.button>
+                  </div>
 
-            <div className="pointer-events-none relative z-10 flex h-full flex-col items-center justify-center px-4">
-              {isPartner ? (
-                <Heart className="h-8 w-8 fill-[#ED185F] text-[#FF8FAB]" />
+                  {/* Animated ECG pulse bar */}
+                  <div className="flex items-center justify-center gap-1 text-xs font-semibold text-[#FF8FAB]">
+                    <Heart className="h-3.5 w-3.5 animate-ping fill-[#ED185F]" />
+                    <span>{holdPct > 0 ? 'Syncing heartbeats for 2027...' : 'Hold to unlock'}</span>
+                  </div>
+                </>
               ) : (
-                <Stars className="h-8 w-8 text-[#F2DFB1]" />
+                <motion.div initial={{ scale: 0.88, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-4">
+                  <Heart className="mx-auto h-12 w-12 fill-[#ED185F] text-[#FF8FAB] drop-shadow-[0_0_24px_rgba(237,24,95,0.9)]" />
+                  <h3 className="font-display text-3xl font-bold text-[#F2DFB1]">Heartbeats Synced for {data.targetYear}! ♥</h3>
+                  <p className="font-handwriting text-2xl text-white/90">
+                    {gift.senderName ? `${gift.senderName}'s` : 'My'} heart beats for you into the new year.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setChapter('wrapped')}
+                    className="fm-cta-pink inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-bold text-white"
+                  >
+                    Open Our 2026 Love Wrapped →
+                  </button>
+                </motion.div>
               )}
-              <p className="mt-2 text-sm font-bold text-white">
-                {isPartner
-                  ? `Tap Sky to Light Up Love Hearts for 2027! (${bursts.length} lit ♥)`
-                  : `Tap Anywhere in the Sky to Launch Fireworks! (${bursts.length} launched)`}
-              </p>
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setChapter('special')}
-            className="fm-cta-pink inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-bold text-white"
-          >
-            <Sparkles className="h-4 w-4" />
-            {isPartner
-              ? 'Next: Shoot Our First 2027 Heart Arrow ♥ →'
-              : isFamily
-                ? 'Next: Light the Family Blessing Diya →'
-                : 'Next: Midnight Toast & Sky Lantern →'}
-          </button>
+          ) : isFamily ? (
+            <div className="mx-auto max-w-md space-y-5 rounded-3xl border border-[#D8B467]/35 bg-white/5 p-6">
+              <p className="text-sm text-white/80">Tap the golden diya below to welcome warmth &amp; blessings into {data.targetYear}.</p>
+              <motion.button
+                type="button"
+                onClick={() => {
+                  setDiyaLit(true);
+                  confetti({ particleCount: 90, spread: 85, colors: palette });
+                }}
+                whileHover={{ scale: 1.07 }}
+                whileTap={{ scale: 0.94 }}
+                className="mx-auto flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 border-[#F2DFB1] bg-[#36240E] shadow-[0_0_40px_rgba(245,158,11,0.5)]"
+              >
+                <Flame className={`h-11 w-11 ${diyaLit ? 'text-amber-300' : 'text-white/40'}`} />
+                <span className="mt-1 text-[10px] font-bold text-[#F2DFB1]">{diyaLit ? 'LIT ✨' : 'TAP DIYA'}</span>
+              </motion.button>
+              <button
+                type="button"
+                onClick={() => setChapter('wrapped')}
+                className="fm-cta-pink rounded-full px-8 py-3 text-sm font-bold text-white"
+              >
+                Continue to Year Wrapped →
+              </button>
+            </div>
+          ) : (
+            <>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Tap night sky to launch fireworks"
+                onPointerDown={handleLaunchFirework}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') confetti({ particleCount: 70, spread: 90, colors: palette });
+                }}
+                className="relative h-60 w-full cursor-crosshair overflow-hidden rounded-2xl border border-[#D8B467]/40 bg-[radial-gradient(circle_at_50%_100%,#2A1748_0%,#0C0A1D_72%)] select-none"
+              >
+                {bursts.map((b) => (
+                  <motion.div
+                    key={b.id}
+                    initial={{ scale: 0.2, opacity: 1 }}
+                    animate={{ scale: 1.4, opacity: 0.9 }}
+                    style={{ left: `${b.xPct}%`, top: `${b.yPct}%` }}
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <span style={{ boxShadow: `0 0 26px 8px ${b.color}` }} className="block h-3 w-3 rounded-full bg-white" />
+                  </motion.div>
+                ))}
+                <div className="pointer-events-none relative z-10 flex h-full flex-col items-center justify-center px-4">
+                  <Stars className="h-8 w-8 text-[#F2DFB1]" />
+                  <p className="mt-2 text-sm font-bold text-white">
+                    Tap Sky to Launch {data.targetYear} Fireworks! ({bursts.length} launched)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChapter('wrapped')}
+                className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
+              >
+                Open Our 2026 Wrapped Stories →
+              </button>
+            </>
+          )}
         </motion.div>
       )}
 
-      {/* Stage 2: TOTALLY DIFFERENT INTERACTION PER RELATION */}
-      {chapter === 'special' && (
-        <div className="space-y-6">
-          {isPartner ? (
-            <>
-              <CupidArrowStage
-                recipientName={gift.recipientName || 'My Love'}
-                headline={`Our First ${data.targetYear} Heart Arrow`}
-                subtext="Pull back or click the arrow to shoot my very first 2027 wish straight into your heart."
-                arrowHitMessage={data.arrowMessage || 'My very first 2027 wish is always you ♥'}
-                buttonLabel="Shoot First 2027 Heart Arrow ♥"
-                onHit={() => setArrowHitDone(true)}
-              />
-              {arrowHitDone && (
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="space-y-6"
+      {/* ===================================================================== */}
+      {/* CHAPTER 2: SPOTIFY-WRAPPED STYLE INTERACTIVE STORIES DECK             */}
+      {/* ===================================================================== */}
+      {chapter === 'wrapped' && (
+        <div className="mx-auto max-w-lg">
+          <motion.div
+            key={wrappedSlide}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+            className={`relative overflow-hidden rounded-[2rem] border border-[#F2DFB1]/40 bg-gradient-to-br ${activeSlide.bg} p-7 sm:p-9 text-white shadow-2xl`}
+          >
+            {/* Story Progress Bars */}
+            <div className="mb-8 grid grid-cols-3 gap-2">
+              {wrappedSlides.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`Jump to story slide ${idx + 1}`}
+                  onClick={() => setWrappedSlide(idx)}
+                  className="h-1.5 overflow-hidden rounded-full bg-white/25"
                 >
-                  <VirtualHugButton senderName={gift.senderName} />
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => setChapter('memories')}
-                      className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
-                    >
-                      Next: Our Favorite Love Chapters →
-                    </button>
-                  </div>
-                </motion.div>
+                  <div
+                    className={`h-full rounded-full bg-[#F2DFB1] transition-all ${
+                      idx <= wrappedSlide ? 'w-full' : 'w-0'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#F2DFB1]">{activeSlide.eyebrow}</p>
+            <p className="mt-4 font-display text-5xl sm:text-6xl font-extrabold text-[#FF8FAB]">{activeSlide.bigStat}</p>
+            <h2 className="mt-3 font-display text-3xl font-bold leading-snug text-white">{activeSlide.headline}</h2>
+            <p className="mt-4 rounded-2xl border border-white/15 bg-white/10 p-4 font-handwriting text-2xl leading-relaxed text-[#FAF6F0]">
+              “{activeSlide.sub}”
+            </p>
+
+            <div className="mt-8 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={wrappedSlide === 0}
+                onClick={() => setWrappedSlide((s) => Math.max(0, s - 1))}
+                className="rounded-full border border-white/25 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-35"
+              >
+                ← Prev Slide
+              </button>
+
+              {wrappedSlide < wrappedSlides.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setWrappedSlide((s) => s + 1)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#F2DFB1] px-6 py-2.5 text-xs font-bold text-[#181728] hover:bg-white"
+                >
+                  Next Story <ChevronRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setChapter('game')}
+                  className="fm-cta-pink inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-xs font-bold text-white"
+                >
+                  {isPartner ? 'Next: Play Catch-the-YES ♥ →' : 'Next Stage →'}
+                </button>
               )}
-            </>
-          ) : isFamily ? (
-            <>
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-3xl border border-[#D8B467]/45 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl"
-              >
-                <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#F2DFB1]">
-                  Family Blessing Ceremony
-                </p>
-                <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold">
-                  {diyaLit ? `2027 Warmth & Blessings Lit for You!` : `Light the Golden Family Diya for ${data.targetYear}`}
-                </h2>
-                <div className="my-8 flex flex-col items-center">
-                  <motion.button
-                    type="button"
-                    onClick={handleLightDiya}
-                    whileHover={{ scale: 1.07 }}
-                    whileTap={{ scale: 0.94 }}
-                    className="relative flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 border-[#F2DFB1] bg-[#36240E]/90 shadow-[0_0_45px_rgba(245,158,11,0.5)]"
-                  >
-                    <Flame className={`h-12 w-12 ${diyaLit ? 'text-amber-300' : 'text-white/40'}`} />
-                    <span className="mt-1 text-[10px] font-bold uppercase text-[#F2DFB1]">
-                      {diyaLit ? 'Lit ✨' : 'Tap to Light'}
-                    </span>
-                  </motion.button>
-                </div>
-                {diyaLit && (
-                  <div className="space-y-4">
-                    <p className="mx-auto max-w-md font-handwriting text-3xl text-[#F2DFB1]">
-                      “{data.toastMessage}”
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* CHAPTER 3: DODGING 'NO' MINI-GAME (PARTNER / FRIEND) OR WHEEL/TOAST   */}
+      {/* ===================================================================== */}
+      {chapter === 'game' && (
+        <div className="space-y-6">
+          {isPartner || isFriend ? (
+            <div className="relative overflow-hidden rounded-3xl border border-[#F2DFB1]/45 bg-[radial-gradient(circle_at_50%_20%,rgba(237,24,95,0.28),rgba(21,20,36,0.96)_72%)] p-8 sm:p-12 text-center text-white shadow-2xl">
+              {!yesAccepted ? (
+                <>
+                  <p className="text-xs font-bold uppercase tracking-[0.26em] text-[#F2DFB1]">
+                    {isPartner ? 'Important 2027 Question ♥' : '2027 Friendship Pact'}
+                  </p>
+                  <h2 className="mt-3 font-display text-3xl sm:text-5xl font-bold leading-tight">
+                    {isPartner
+                      ? `Will you keep making me fall for you & stay mine all of ${data.targetYear}?`
+                      : `Pakka 2027 mein hum woh pending trip cancel nahi karenge?`}
+                  </h2>
+
+                  {dodgeCount > 0 && (
+                    <p className="mt-3 font-handwriting text-2xl text-[#FF8FAB]">
+                      {PLAYFUL_DODGE_QUIPS[(dodgeCount - 1) % PLAYFUL_DODGE_QUIPS.length]}
                     </p>
+                  )}
+
+                  <div className="relative mt-9 flex min-h-[120px] flex-wrap items-center justify-center gap-4">
                     <button
                       type="button"
-                      onClick={() => setChapter('memories')}
-                      className="fm-cta-pink rounded-full px-8 py-3 text-sm font-bold text-white"
+                      onClick={handleAcceptYes}
+                      className="fm-cta-pink z-10 inline-flex items-center gap-2 rounded-full px-9 py-4 text-base font-bold text-white shadow-xl transition hover:scale-105"
                     >
-                      Next: Family Moments &amp; Photos →
+                      <Heart className="h-5 w-5 fill-white" />
+                      {isPartner ? `YES, Forever in ${data.targetYear}! ♥` : 'PAKKA YES! 💯'}
                     </button>
+
+                    <motion.button
+                      type="button"
+                      animate={{ x: dodgeOffset.x, y: dodgeOffset.y }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+                      onMouseEnter={moveDodgeButton}
+                      onPointerDown={moveDodgeButton}
+                      onClick={moveDodgeButton}
+                      className="rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white/80"
+                    >
+                      {isPartner ? 'Sochunga / No 😜' : 'Bahana Banauga 😜'}
+                    </motion.button>
                   </div>
-                )}
-              </motion.div>
-              <SkyLanternStage recipientName={gift.recipientName} senderName={gift.senderName} />
-            </>
-          ) : (
-            <>
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-3xl border border-[#D8B467]/45 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl"
-              >
-                <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#F2DFB1]">
-                  {isFriend ? 'Best Friends Celebration' : 'Midnight Celebration'}
-                </p>
-                <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold">
-                  {clinked ? `Cheers to ${data.targetYear}!` : 'Raise a Glass Together'}
-                </h2>
-                <div className="my-8 flex items-center justify-center gap-4">
-                  <motion.div
-                    animate={clinked ? { x: 14, rotate: 18 } : { x: 0, rotate: -6 }}
-                    transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                    className="flex h-24 w-20 items-center justify-center rounded-2xl border border-[#F2DFB1]/45 bg-[#F2DFB1]/15 shadow-lg"
-                  >
-                    <GlassWater className="h-12 w-12 text-[#F2DFB1]" />
-                  </motion.div>
-                  {clinked && <span className="text-2xl font-bold text-[#F2DFB1]">✨</span>}
-                  <motion.div
-                    animate={clinked ? { x: -14, rotate: -18 } : { x: 0, rotate: 6 }}
-                    transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                    className="flex h-24 w-20 items-center justify-center rounded-2xl border border-[#FF8FAB]/45 bg-[#ED185F]/15 shadow-lg"
-                  >
-                    <GlassWater className="h-12 w-12 text-[#FF8FAB]" />
-                  </motion.div>
-                </div>
-                {!clinked ? (
+                </>
+              ) : (
+                <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-5">
+                  <Sparkles className="mx-auto h-12 w-12 text-[#F2DFB1]" />
+                  <h2 className="font-display text-4xl font-bold text-[#F2DFB1]">
+                    {isPartner ? `Deal Sealed for ${data.targetYear}! ♥` : 'Screenshot Le Lo — Pact Locked!'}
+                  </h2>
+                  <p className="mx-auto max-w-md font-handwriting text-3xl text-white">
+                    “{data.toastMessage}”
+                  </p>
                   <button
                     type="button"
-                    onClick={handleToastClink}
+                    onClick={() => setChapter('memories')}
                     className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
                   >
-                    Tap to Clink Glasses &amp; Say Cheers! 🥂
+                    Next: Flip Polaroids &amp; Scratch Secret Voucher →
                   </button>
-                ) : (
-                  <div className="space-y-4">
-                    <p className="mx-auto max-w-md font-handwriting text-3xl text-[#F2DFB1]">
-                      “{data.toastMessage}”
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setChapter('memories')}
-                      className="fm-cta-pink rounded-full px-8 py-3 text-sm font-bold text-white"
-                    >
-                      Next: Year Recap &amp; Photos →
-                    </button>
-                  </div>
+                </motion.div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="rounded-3xl border border-[#D8B467]/45 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl">
+                <Wand2 className="mx-auto h-8 w-8 text-[#F2DFB1]" />
+                <h2 className="mt-2 font-display text-3xl font-bold">
+                  {isFamily ? `Family Wishes Wheel for ${data.targetYear}` : `Midnight Toast & Lucky Wheel`}
+                </h2>
+                <div className="my-6 flex items-center justify-center gap-4">
+                  <motion.div
+                    animate={clinked ? { x: 14, rotate: 16 } : { x: 0, rotate: -6 }}
+                    className="flex h-20 w-16 items-center justify-center rounded-2xl border border-[#F2DFB1]/45 bg-[#F2DFB1]/15"
+                  >
+                    <GlassWater className="h-9 w-9 text-[#F2DFB1]" />
+                  </motion.div>
+                  <motion.div
+                    animate={clinked ? { x: -14, rotate: -16 } : { x: 0, rotate: 6 }}
+                    className="flex h-20 w-16 items-center justify-center rounded-2xl border border-[#FF8FAB]/45 bg-[#ED185F]/15"
+                  >
+                    <GlassWater className="h-9 w-9 text-[#FF8FAB]" />
+                  </motion.div>
+                </div>
+                {!clinked && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClinked(true);
+                      confetti({ particleCount: 90, spread: 85, colors: palette });
+                    }}
+                    className="mb-6 rounded-full bg-[#F2DFB1] px-6 py-2 text-xs font-bold text-[#181728]"
+                  >
+                    Cheers to {data.targetYear}! 🥂
+                  </button>
                 )}
-              </motion.div>
+
+                <div className="mx-auto flex flex-col items-center">
+                  <motion.button
+                    type="button"
+                    onClick={handleSpinFortune}
+                    animate={{ rotate: wheelRotation }}
+                    transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex h-36 w-36 items-center justify-center rounded-full border-4 border-[#F2DFB1] bg-[conic-gradient(#ED185F_0deg_90deg,#5B3E96_90deg_180deg,#D8B467_180deg_270deg,#1E2749_270deg_360deg)] shadow-xl"
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#151424] text-[#F2DFB1]">
+                      <RotateCw className="h-4 w-4" />
+                    </span>
+                  </motion.button>
+                  {revealedWishes.length > 0 && (
+                    <p className="mt-4 rounded-xl bg-white/10 px-4 py-2 font-handwriting text-2xl text-[#F2DFB1]">
+                      {data.fortuneWishes[revealedWishes[revealedWishes.length - 1]]}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setChapter('memories')}
+                  className="fm-cta-pink mt-6 rounded-full px-8 py-3 text-sm font-bold text-white"
+                >
+                  Next: Flip Polaroids &amp; Scratch Card →
+                </button>
+              </div>
               <SkyLanternStage recipientName={gift.recipientName} senderName={gift.senderName} />
-            </>
+            </div>
           )}
         </div>
       )}
 
-      {/* Stage 3: Year Recap Polaroids */}
+      {/* ===================================================================== */}
+      {/* CHAPTER 4: 3D FLIPPABLE POLAROIDS + GOLD FOIL SCRATCH VOUCHER         */}
+      {/* ===================================================================== */}
       {chapter === 'memories' && (
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="space-y-6 rounded-3xl border border-[#D8B467]/40 bg-white/10 p-6 sm:p-9 text-white backdrop-blur-xl shadow-2xl"
-        >
-          <div className="text-center">
-            {isPartner ? (
-              <Heart className="mx-auto h-8 w-8 fill-[#ED185F] text-[#FF8FAB]" />
-            ) : (
-              <Trophy className="mx-auto h-8 w-8 text-[#F2DFB1]" />
-            )}
-            <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold">
-              {isPartner
-                ? 'My Favorite Moments Loving You This Year'
-                : isFriend
-                  ? 'Certified Chaos Archive'
-                  : 'Best Moments Worth Carrying Forward'}
+        <div className="space-y-8">
+          <div className="rounded-3xl border border-[#D8B467]/40 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-[#F2DFB1]">
+              Interactive Polaroid Table
+            </p>
+            <h2 className="mt-1.5 font-display text-3xl sm:text-4xl font-bold">
+              Tap Any Card to Flip in 3D &amp; Read Its Back Note
             </h2>
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {data.memoriesOfYear.filter(Boolean).map((mem, idx) => (
-              <Tilt3DCard key={idx} maxTilt={8}>
-                <div
-                  className={`h-full rounded-2xl border p-5 text-center ${
-                    isPartner ? 'border-[#FF8FAB]/35 bg-[#ED185F]/15' : 'border-[#F2DFB1]/30 bg-white/10'
-                  }`}
-                >
-                  <span className="inline-block rounded-full bg-[#F2DFB1]/20 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#F2DFB1]">
-                    {isPartner ? `Memory ♥ #${idx + 1}` : `Highlight #${idx + 1}`}
-                  </span>
-                  <p className="mt-3 font-handwriting text-2xl leading-snug text-white">{mem}</p>
-                </div>
-              </Tilt3DCard>
-            ))}
-          </div>
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {(gift.photos.length > 0
+                ? gift.photos.map((p, idx) => ({
+                    id: idx,
+                    img: p.url,
+                    front: p.caption || `Memory #${idx + 1}`,
+                    back: data.memoriesOfYear[idx % data.memoriesOfYear.length] || data.toastMessage,
+                  }))
+                : data.memoriesOfYear.map((m, idx) => ({
+                    id: idx,
+                    img: '',
+                    front: `2026 Moment #${idx + 1}`,
+                    back: m,
+                  }))
+              ).map((card, idx) => {
+                const flipped = Boolean(flippedCards[card.id]);
+                return (
+                  <div key={card.id} className="fm-perspective h-72">
+                    <motion.button
+                      type="button"
+                      onClick={() => setFlippedCards((prev) => ({ ...prev, [card.id]: !prev[card.id] }))}
+                      animate={{ rotateY: flipped ? 180 : 0 }}
+                      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ transformStyle: 'preserve-3d' }}
+                      className={`relative h-full w-full cursor-pointer text-left focus:outline-none ${
+                        idx % 2 === 0 ? '-rotate-1' : 'rotate-1'
+                      }`}
+                    >
+                      {/* Front Polaroid */}
+                      <div className="fm-backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl bg-white p-3.5 text-[#181728] shadow-2xl">
+                        {card.img ? (
+                          <img src={card.img} alt={card.front} className="h-48 w-full rounded-xl object-cover" />
+                        ) : (
+                          <div className="flex h-48 w-full flex-col items-center justify-center rounded-xl bg-gradient-to-br from-[#FCEBF1] to-[#FFFDF9] p-4 text-center">
+                            <Heart className="h-8 w-8 fill-[#ED185F] text-[#ED185F]" />
+                            <p className="mt-2 font-display text-xl font-bold text-[#181728]">{card.front}</p>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between pt-2">
+                          <span className="truncate font-handwriting text-xl">{card.front}</span>
+                          <span className="text-[10px] font-bold uppercase text-[#ED185F]">Tap to flip ↻</span>
+                        </div>
+                      </div>
 
-          {gift.photos.length > 0 && (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {gift.photos.map((p, idx) => (
-                <Tilt3DCard key={p.id} maxTilt={8}>
-                  <figure
-                    className={`relative rounded-xl bg-white p-3 pb-4 text-[#181728] shadow-2xl ${
-                      idx % 2 === 0 ? '-rotate-1' : 'rotate-1'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="fm-washi-tape absolute -top-2.5 left-1/2 h-4 w-16 -translate-x-1/2 rounded-sm"
-                    />
-                    <img src={p.url} alt={p.caption || 'Year highlight'} className="h-60 w-full rounded-lg object-cover" />
-                    {p.caption && <figcaption className="mt-2 text-center font-handwriting text-2xl">{p.caption}</figcaption>}
-                  </figure>
-                </Tilt3DCard>
-              ))}
+                      {/* Back Secret Handwritten Note */}
+                      <div
+                        style={{ transform: 'rotateY(180deg)' }}
+                        className="fm-backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl border-2 border-[#D8B467] bg-[#FFFDF9] p-6 text-center text-[#181728] shadow-2xl"
+                      >
+                        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#ED185F]">
+                          Back-of-Photo Note ♥
+                        </p>
+                        <p className="mt-3 font-handwriting text-2xl leading-snug">“{card.back}”</p>
+                        <span className="mt-4 text-[10px] font-semibold text-[#5E535D]">(tap to flip back)</span>
+                      </div>
+                    </motion.button>
+                  </div>
+                );
+              })}
             </div>
-          )}
+          </div>
+
+          {/* Interactive Scratch-Off Secret Voucher */}
+          <ScratchRevealCard
+            recipientName={gift.recipientName}
+            secretText={
+              data.arrowMessage ||
+              data.toastMessage ||
+              `2027 VIP Pass: Valid for unlimited hugs & one surprise date!`
+            }
+          />
 
           <div className="text-center">
             <button
               type="button"
-              onClick={() => setChapter('wheel')}
+              onClick={() => setChapter('capsule')}
               className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
             >
-              {isPartner
-                ? `Next: Our ${data.targetYear} Date Wheel & Love Promises ♥ →`
-                : `Spin the ${data.targetYear} Blessing Wheel →`}
+              Open Your {data.targetYear} Secret Time Capsule →
             </button>
           </div>
-        </motion.div>
-      )}
-
-      {/* Stage 4: Partner gets Date-Night Wheel + Sealed Love Promises Contract; Others get Fortune Wheel */}
-      {chapter === 'wheel' && (
-        <div className="space-y-6">
-          {isPartner ? (
-            <>
-              <DateWheelStage recipientName={gift.recipientName} />
-
-              <div className="relative rounded-3xl border-2 border-dashed border-[#D8B467]/60 bg-[#FFFDF9] p-7 sm:p-10 text-[#181728] shadow-2xl">
-                <h2 className="text-center font-display text-3xl font-bold">
-                  Our {data.targetYear} Love Promises Contract
-                </h2>
-                <p className="mt-1 text-center text-sm text-[#5E535D]">
-                  Tap all 3 promises below to lock them forever into {data.targetYear}.
-                </p>
-
-                <div className="mt-6 space-y-3">
-                  {data.resolutions.filter(Boolean).map((promise, idx) => {
-                    const checked = Boolean(checkedPromises[idx]);
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setCheckedPromises((p) => ({ ...p, [idx]: !p[idx] }))}
-                        className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition ${
-                          checked
-                            ? 'border-emerald-400 bg-emerald-50/70'
-                            : 'border-[#181728]/10 bg-white hover:border-[#ED185F]'
-                        }`}
-                      >
-                        <CheckCircle2
-                          className={`h-5 w-5 shrink-0 ${checked ? 'text-emerald-600' : 'text-[#5E535D]/40'}`}
-                        />
-                        <span className="font-handwriting text-2xl">{promise}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-7 text-center">
-                  <button
-                    type="button"
-                    disabled={!allPromisesChecked || promisesSealed}
-                    onClick={() => {
-                      setPromisesSealed(true);
-                      confetti({ particleCount: 110, spread: 85, colors: palette });
-                    }}
-                    className="fm-cta-pink inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-bold text-white disabled:opacity-40"
-                  >
-                    <Heart className="h-4 w-4 fill-white" />
-                    {promisesSealed ? `Locked for All of ${data.targetYear}! ♥` : 'Seal Our 2027 Promises'}
-                  </button>
-                </div>
-
-                {promisesSealed && (
-                  <motion.div
-                    initial={{ scale: 1.6, opacity: 0, rotate: -14 }}
-                    animate={{ scale: 1, opacity: 1, rotate: -8 }}
-                    className="mx-auto mt-6 w-fit rounded-xl border-4 border-[#ED185F] px-6 py-2 text-center font-display text-2xl font-extrabold uppercase tracking-widest text-[#ED185F]"
-                  >
-                    FOREVER IN {data.targetYear}
-                  </motion.div>
-                )}
-              </div>
-
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => setChapter('letter')}
-                  className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
-                >
-                  Final Stage: Open Your Wax-Sealed Love Note ♥ →
-                </button>
-              </div>
-            </>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-6 rounded-3xl border border-[#D8B467]/45 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl"
-            >
-              <Wand2 className="mx-auto h-8 w-8 text-[#F2DFB1]" />
-              <h2 className="font-display text-3xl sm:text-4xl font-bold">
-                Spin for Your {data.targetYear} Blessings
-              </h2>
-
-              <div className="mx-auto flex flex-col items-center">
-                <motion.button
-                  type="button"
-                  onClick={handleSpinFortune}
-                  animate={{ rotate: wheelRotation }}
-                  transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                  aria-label="Spin the New Year Blessing Wheel"
-                  className="relative flex h-44 w-44 items-center justify-center rounded-full border-4 border-[#F2DFB1] bg-[conic-gradient(#ED185F_0deg_90deg,#5B3E96_90deg_180deg,#D8B467_180deg_270deg,#1E2749_270deg_360deg)] shadow-[0_0_40px_rgba(242,223,177,0.4)] hover:scale-105"
-                >
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F2DFB1] bg-[#151424] text-xs font-bold text-[#F2DFB1] shadow">
-                    <RotateCw className="h-5 w-5" />
-                  </span>
-                </motion.button>
-
-                <button
-                  type="button"
-                  onClick={handleSpinFortune}
-                  className="mt-5 rounded-full border border-[#F2DFB1]/50 bg-[#F2DFB1]/15 px-6 py-2 text-xs font-bold text-[#F2DFB1] hover:bg-[#F2DFB1] hover:text-[#151424]"
-                >
-                  {spinCount === 0 ? `Spin for First ${data.targetYear} Blessing ✨` : 'Spin Again ✨'}
-                </button>
-              </div>
-
-              {revealedWishes.length > 0 && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {revealedWishes.map((wi) => (
-                    <motion.div
-                      key={wi}
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="rounded-2xl border border-[#F2DFB1]/45 bg-[#FFFDF9] p-4 text-[#181728] shadow"
-                    >
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#ED185F]">
-                        Unlocked {data.targetYear} Blessing
-                      </p>
-                      <p className="mt-1 font-handwriting text-2xl">{data.fortuneWishes[wi]}</p>
-                    </motion.div>
-                  ))}
-                </div>
-              )}
-
-              <div className="mx-auto max-w-xl space-y-2 rounded-2xl border border-white/15 bg-white/5 p-5 text-left">
-                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F2DFB1]">
-                  <Flame className="h-3.5 w-3.5" /> 3 Golden Wishes for {data.targetYear}
-                </p>
-                {data.resolutions.filter(Boolean).map((res, i) => (
-                  <p key={i} className="font-handwriting text-xl text-white/90">
-                    ✦ {res}
-                  </p>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setChapter('letter')}
-                className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
-              >
-                Final Stage: Read Your {data.targetYear} Letter →
-              </button>
-            </motion.div>
-          )}
         </div>
       )}
 
-      {/* Stage 5: Wax-Sealed New Year Blessing / Love Letter */}
-      {chapter === 'letter' && (
-        <div className="rounded-3xl border border-[#D8B467]/40 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl">
-          {isPartner ? (
-            <Heart className="mx-auto h-7 w-7 fill-[#ED185F] text-[#FF8FAB]" />
-          ) : (
-            <Sparkles className="mx-auto h-7 w-7 text-[#F2DFB1]" />
-          )}
-          <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold">
-            {isPartner
-              ? `My Forever Love Note for ${data.targetYear}`
-              : `One Note Before ${data.targetYear} Begins`}
-          </h2>
-          <div className="mt-6">
+      {/* ===================================================================== */}
+      {/* CHAPTER 5: 2027 TIME CAPSULE + RESOLUTIONS VAULT + SEALED LETTER      */}
+      {/* ===================================================================== */}
+      {chapter === 'capsule' && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-[#D8B467]/45 bg-white/10 p-6 sm:p-8 text-white backdrop-blur-xl shadow-2xl">
+            <div className="flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-[#F2DFB1]">
+              <Lock className="h-4 w-4" />
+              {data.targetYear} Wishes &amp; Time Capsule
+            </div>
+            <h2 className="mt-2 text-center font-display text-3xl sm:text-4xl font-bold">
+              {isPartner ? `Our 3 Love Promises for ${data.targetYear}` : `3 Wishes Carried Into ${data.targetYear}`}
+            </h2>
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {data.resolutions.filter(Boolean).map((res, i) => (
+                <div key={i} className="rounded-2xl border border-[#F2DFB1]/30 bg-white/10 p-4 text-center">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#F2DFB1]">
+                    {isPartner ? `Promise ♥ #${i + 1}` : `Wish #${i + 1}`}
+                  </span>
+                  <p className="mt-2 font-handwriting text-2xl text-white">{res}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-[#D8B467]/40 bg-white/10 p-6 sm:p-9 text-center text-white backdrop-blur-xl shadow-2xl">
             <WaxSealedLetter
               recipientName={gift.recipientName}
               senderName={gift.senderName}
@@ -710,7 +804,7 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
               extraQuote={data.toastMessage}
               sealLabel={
                 isPartner
-                  ? `Tap wax seal to unlock my ${data.targetYear} love letter ♥`
+                  ? `Tap wax seal to open my ${data.targetYear} time-capsule love note ♥`
                   : `Tap wax seal to read your ${data.targetYear} note`
               }
             />

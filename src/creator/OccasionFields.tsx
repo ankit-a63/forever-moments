@@ -22,13 +22,13 @@ export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
           id: 'partner',
           emoji: '❤️',
           title: 'Partner / Love (GF / BF)',
-          subtitle: 'Cupid Arrow, Date Wheel & Love Promises',
+          subtitle: 'Heartbeat Sync, Love Wrapped, Catch-YES Game & Scratch Card',
         },
         {
           id: 'best-friend',
           emoji: '🫂',
           title: 'Best Friend / Dost',
-          subtitle: 'Fireworks, Chaos Recap & Yaari Wheel',
+          subtitle: 'Chaos Wrapped, Excuse-Dodging Trip Game & Yaari Sky',
         },
         {
           id: 'family',
@@ -123,14 +123,14 @@ export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
           {activeRelation === 'partner' && (
             <div>
               <label htmlFor="ny-arrow" className="block text-sm font-medium">
-                Romantic Arrow Message (Shown When First 2027 Heart Arrow Hits ♥)
+                Secret Gold-Foil Scratch Message (They Scratch to Reveal This in 2027 ♥)
               </label>
               <input
                 id="ny-arrow"
                 maxLength={120}
                 value={ny.arrowMessage ?? ''}
                 onChange={(e) => onChange({ ...gift, newYear: { ...ny, arrowMessage: e.target.value } })}
-                placeholder="My very first 2027 wish is always you ♥"
+                placeholder="My very first 2027 wish is always you — valid for 1 rooftop date ♥"
                 className="mt-1 w-full rounded-xl border border-[#ED185F]/35 bg-[#FCEBF1]/35 px-3.5 py-2.5 text-sm"
               />
             </div>
