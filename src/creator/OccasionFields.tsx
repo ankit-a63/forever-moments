@@ -8,6 +8,89 @@ interface OccasionFieldsProps {
 
 export function OccasionFields({ gift, onChange }: OccasionFieldsProps) {
   switch (gift.occasion) {
+    case 'new-year': {
+      const ny = gift.newYear!;
+      return (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="ny-year" className="block text-sm font-medium">New Year</label>
+              <input
+                id="ny-year"
+                maxLength={6}
+                value={ny.targetYear}
+                onChange={(e) => onChange({ ...gift, newYear: { ...ny, targetYear: e.target.value } })}
+                placeholder="2027"
+                className="mt-1 w-full rounded-xl border border-navy-950/15 bg-white px-3.5 py-2.5 text-sm font-bold"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="ny-headline" className="block text-sm font-medium">Midnight Celebration Headline</label>
+              <input
+                id="ny-headline"
+                maxLength={120}
+                value={ny.midnightHeadline}
+                onChange={(e) => onChange({ ...gift, newYear: { ...ny, midnightHeadline: e.target.value } })}
+                placeholder="Here is to a bold, golden New Year ahead!"
+                className="mt-1 w-full rounded-xl border border-navy-950/15 bg-white px-3.5 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="ny-toast" className="block text-sm font-medium">
+              Champagne / Midnight Toast Quote (Shown After Glasses Clink)
+            </label>
+            <input
+              id="ny-toast"
+              maxLength={140}
+              value={ny.toastMessage}
+              onChange={(e) => onChange({ ...gift, newYear: { ...ny, toastMessage: e.target.value } })}
+              placeholder="Cheers to 365 brand-new pages waiting for us!"
+              className="mt-1 w-full rounded-xl border border-navy-950/15 bg-white px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-semibold">Best Moments From This Year (Year Recap Cards)</p>
+            <div className="space-y-2">
+              {ny.memoriesOfYear.map((mem, idx) => (
+                <input
+                  key={idx}
+                  value={mem}
+                  onChange={(e) => {
+                    const next = ny.memoriesOfYear.map((m, i) => (i === idx ? e.target.value : m));
+                    onChange({ ...gift, newYear: { ...ny, memoriesOfYear: next } });
+                  }}
+                  placeholder={`Highlight #${idx + 1}...`}
+                  className="w-full rounded-xl border border-navy-950/15 bg-white px-3.5 py-2 text-sm"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-semibold">3 Golden Wishes / Resolutions for {ny.targetYear || '2027'}</p>
+            <div className="space-y-2">
+              {ny.resolutions.map((res, idx) => (
+                <input
+                  key={idx}
+                  value={res}
+                  onChange={(e) => {
+                    const next = [...ny.resolutions] as [string, string, string];
+                    next[idx] = e.target.value;
+                    onChange({ ...gift, newYear: { ...ny, resolutions: next } });
+                  }}
+                  placeholder={`Wish #${idx + 1}...`}
+                  className="w-full rounded-xl border border-navy-950/15 bg-white px-3.5 py-2 text-sm"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     case 'birthday': {
       const b = gift.birthday!;
       return (

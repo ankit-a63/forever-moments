@@ -8,6 +8,7 @@ import { ProposalExperience } from './proposal/ProposalExperience';
 import { ApologyExperience } from './apology/ApologyExperience';
 import { PhotoPuzzleCanvas } from './puzzle/PhotoPuzzleCanvas';
 import { WeddingExperience } from './wedding/WeddingExperience';
+import { NewYearExperience } from './new-year/NewYearExperience';
 import { AdditionalExperience } from './additional/AdditionalExperience';
 
 interface ExperienceRendererProps {
@@ -22,6 +23,8 @@ export function ExperienceRenderer({ gift, isPreview = false }: ExperienceRender
         const allowCurtains = gift.occasion === 'friendship' || gift.occasion === 'special-someone';
         const curtainCloseHandler = allowCurtains ? closeCurtains : undefined;
         switch (gift.occasion) {
+          case 'new-year':
+            return <NewYearExperience gift={gift} />;
           case 'birthday':
             return <BirthdayExperience gift={gift} />;
           case 'special-someone':

@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   BookOpen,
+  Clock,
   Crown,
   Feather,
   Flag,
@@ -47,6 +48,7 @@ const THEME_STYLES: Record<GiftPayload['theme']['style'], string> = {
 };
 
 type EntranceVariant =
+  | 'newyear-clock'
   | 'velvet-curtain'
   | 'birthday-confetti'
   | 'wedding-doors'
@@ -57,6 +59,7 @@ type EntranceVariant =
   | 'keepsake-book';
 
 function getEntranceVariant(occasion: OccasionSlug): EntranceVariant {
+  if (occasion === 'new-year') return 'newyear-clock';
   if (occasion === 'friendship' || occasion === 'special-someone') return 'velvet-curtain';
   if (occasion === 'birthday') return 'birthday-confetti';
   if (occasion === 'wedding') return 'wedding-doors';
@@ -79,6 +82,13 @@ const ENTRANCE_COPY: Record<
     accentBg: string;
   }
 > = {
+  'newyear-clock': {
+    pill: 'Midnight Celebration · 12:00 AM',
+    cta: 'Ring in the New Year ✨ →',
+    closedTitle: 'Wishes Saved Forever',
+    reopenCta: 'Celebrate Again',
+    accentBg: 'from-[#0D102B] via-[#2B174D] to-[#120A1E]',
+  },
   'velvet-curtain': {
     pill: 'Private Theater Stage',
     cta: 'Open the Curtains (Parda Kholo) →',
@@ -295,12 +305,15 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
       );
     }
 
-    if (entranceVariant === 'birthday-confetti') {
+    if (entranceVariant === 'birthday-confetti' || entranceVariant === 'newyear-clock') {
       confetti({
-        particleCount: 110,
-        spread: 95,
+        particleCount: 120,
+        spread: 100,
         origin: { y: 0.55 },
-        colors: ['#ED185F', '#F2DFB1', '#FF8FAB', '#60A5FA'],
+        colors:
+          entranceVariant === 'newyear-clock'
+            ? ['#F2DFB1', '#ED185F', '#60A5FA', '#FFFFFF']
+            : ['#ED185F', '#F2DFB1', '#FF8FAB', '#60A5FA'],
       });
     }
 
@@ -466,6 +479,9 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
               style={{ transformOrigin: 'left center' }}
               className={`pointer-events-none fixed inset-0 z-30 bg-gradient-to-br ${copy.accentBg}`}
             >
+              {entranceVariant === 'newyear-clock' && (
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_26%,rgba(216,180,103,0.34),transparent_62%)]" />
+              )}
               {entranceVariant === 'birthday-confetti' && (
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(237,24,95,0.28),transparent_60%)]" />
               )}
@@ -511,7 +527,9 @@ export function RecipientShell({ gift, isPreview = false, onRestart, children }:
                       {curtainPhase === 'closed-finale' ? 'Kept Forever' : copy.pill}
                     </span>
                     <span className="fm-postage-stamp flex h-11 w-11 items-center justify-center rounded-md">
-                      {entranceVariant === 'birthday-confetti' ? (
+                      {entranceVariant === 'newyear-clock' ? (
+                        <Clock className="h-5 w-5 text-[#D89B2B]" />
+                      ) : entranceVariant === 'birthday-confetti' ? (
                         <PartyPopper className="h-5 w-5 text-[#ED185F]" />
                       ) : entranceVariant === 'wedding-doors' ? (
                         <Crown className="h-5 w-5 text-[#A67F35]" />

@@ -11,13 +11,15 @@ import {
 } from '@/utils/security';
 
 describe('Forever Moments Core Logic', () => {
-  it('defines all 17 occasions with valid defaults', () => {
-    expect(OCCASIONS.length).toBe(17);
+  it('defines all 18 occasions with valid defaults', () => {
+    expect(OCCASIONS.length).toBe(18);
     for (const occ of OCCASIONS) {
       const payload = createDefaultGiftPayload(occ.slug);
       expect(payload.occasion).toBe(occ.slug);
       expect(payload.privacy.expiryDays).toBe(90);
     }
+    const ny = createDefaultGiftPayload('new-year');
+    expect(ny.newYear?.targetYear).toBe('2027');
   });
 
   it('filters Hindi and English music by occasion and mood automatically', () => {

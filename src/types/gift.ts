@@ -1,4 +1,5 @@
 export type OccasionSlug =
+  | 'new-year'
   | 'birthday'
   | 'special-someone'
   | 'friendship'
@@ -184,6 +185,14 @@ export interface GiftPayload {
     mapUrl: string;
     invitationTheme: 'royal-ivory' | 'midnight-gold' | 'rose-marigold';
     events: WeddingEventItem[];
+  };
+  newYear?: {
+    targetYear: string;
+    midnightHeadline: string;
+    memoriesOfYear: string[];
+    resolutions: [string, string, string];
+    toastMessage: string;
+    fortuneWishes: string[];
   };
   additional?: {
     subtitle?: string;

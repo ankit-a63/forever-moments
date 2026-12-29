@@ -30,6 +30,7 @@ const NAV_LINKS = [
 ];
 
 const QUICK_OCCASIONS = [
+  { slug: 'new-year', label: 'New Year 2027 ✨', icon: Sparkles },
   { slug: 'birthday', label: 'Birthday', icon: Cake },
   { slug: 'special-someone', label: 'Girlfriend / Partner', icon: Heart },
   { slug: 'friendship', label: 'Best friend', icon: Users },

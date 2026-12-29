@@ -4,6 +4,26 @@ import { MUSIC_CATALOG, filterMusicForOccasion } from '@/music/catalog';
 
 export const OCCASIONS: OccasionMetadata[] = [
   {
+    slug: 'new-year',
+    title: 'New Year 2027 Surprise',
+    shortTitle: 'New Year 2027',
+    tagline: 'Launch midnight fireworks, clink glasses, spin a blessing wheel & seal a 2027 note.',
+    description:
+      'Ring in the New Year with an interactive tap-to-launch fireworks sky, live midnight countdown, 3D champagne toast & sky lantern, year-in-review Polaroids, a spinning 2027 blessing wheel, and your sealed letter.',
+    category: 'Signature',
+    mood: 'celebration',
+    maxPhotos: 5,
+    badgeText: 'New Year 2027',
+    accentGradient: 'from-[#0B1021] via-[#5B3E96] to-[#D8B467]',
+    highlights: [
+      'Tap-anywhere interactive fireworks skyline',
+      'Animated 3D champagne toast & sky lantern',
+      'Spinning 2027 golden blessing wheel',
+      'Year-in-review Polaroids & sealed New Year note',
+    ],
+    estimatedMinutes: 4,
+  },
+  {
     slug: 'birthday',
     title: 'Birthday Surprise',
     shortTitle: 'Birthday',
@@ -368,7 +388,10 @@ export function createDefaultGiftPayload(occasion: OccasionSlug): GiftPayload {
       volume: 0.78,
     },
     theme: {
-      style: occasion === 'anniversary' || occasion === 'puzzle' ? 'midnight-velvet' : 'champagne-ivory',
+      style:
+        occasion === 'anniversary' || occasion === 'puzzle' || occasion === 'new-year'
+          ? 'midnight-velvet'
+          : 'champagne-ivory',
       accentParticles: true,
       handwritingFont: true,
       revealPace: 'cinematic',
@@ -386,6 +409,29 @@ export function createDefaultGiftPayload(occasion: OccasionSlug): GiftPayload {
   };
 
   switch (occasion) {
+    case 'new-year':
+      base.newYear = {
+        targetYear: '2027',
+        midnightHeadline: 'Here is to a bold, golden New Year ahead!',
+        memoriesOfYear: [
+          'Every late-night laugh that turned chaos into joy.',
+          'All the small victories we celebrated together.',
+          'Growing kinder, braver, and closer all year long.',
+        ],
+        resolutions: [
+          'More spontaneous adventures & unforgettable trips',
+          'Endless peace, good health & proud milestones',
+          'Always making time for the people who matter most',
+        ],
+        toastMessage: 'Cheers to 365 brand-new pages waiting for us in 2027!',
+        fortuneWishes: [
+          'Golden Opportunities & Peaceful Mornings',
+          'Unexpected Joy Every Single Month',
+          'Dreams Turning Real Right on Schedule',
+          'Unbreakable Bonds & Endless Laughter',
+        ],
+      };
+      break;
     case 'birthday':
       base.birthday = {
         age: '',

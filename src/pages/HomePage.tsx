@@ -49,6 +49,19 @@ const POLAROID_TILTS = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2', 'rotat
 
 function PolaroidScene({ slug }: { slug: OccasionSlug }) {
   switch (slug) {
+    case 'new-year':
+      return (
+        <div className="relative flex h-40 flex-col items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_20%,#3E1E68_0%,#110D22_78%)] p-3 text-center text-white">
+          <span className="rounded-full border border-[#F2DFB1]/40 bg-[#F2DFB1]/15 px-3 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-[#F2DFB1]">
+            12:00 AM · Jan 1
+          </span>
+          <p className="mt-1.5 font-display text-3xl font-bold tracking-tight text-[#F2DFB1]">2027 ✨</p>
+          <p className="mt-0.5 font-handwriting text-lg text-[#FF8FAB]">Tap sky for fireworks!</p>
+          <span className="mt-2 inline-block rounded-full bg-gradient-to-r from-[#D8B467] to-[#ED185F] px-4 py-1 text-[10px] font-bold text-white shadow">
+            Ring in 2027 🎉
+          </span>
+        </div>
+      );
     case 'birthday':
       return (
         <div className="fm-starry-plum flex h-40 flex-col items-center justify-center rounded-xl p-3 text-center text-white">
@@ -502,7 +515,7 @@ export function HomePage() {
               to="/occasions"
               className="inline-flex items-center gap-2 rounded-full border border-[#ED185F]/30 bg-white px-7 py-3 text-sm font-bold text-[#181728] shadow-sm transition hover:border-[#ED185F] hover:text-[#ED185F]"
             >
-              See all 17 occasions (Mother&apos;s Day, Travel Journal, Memory Quiz &amp; more)
+              See all 18 occasions (New Year 2027, Mother&apos;s Day, Travel Journal &amp; more)
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
