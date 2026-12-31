@@ -71,7 +71,7 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
     ],
   };
 
-  const relation: NewYearRelation = data.recipientRelation ?? 'someone-special';
+  const relation: NewYearRelation = data.recipientRelation ?? 'partner';
   const isPartner = relation === 'partner';
   const isFriend = relation === 'best-friend';
   const isFamily = relation === 'family';
@@ -80,8 +80,9 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
 
   // Biometric Heartbeat Hold Scanner state (Chapter 1 for Partner)
   const [holdPct, setHoldPct] = useState(0);
+  const [isHolding, setIsHolding] = useState(false);
   const [heartbeatUnlocked, setHeartbeatUnlocked] = useState(false);
-  const holdIntervalRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
 
   // Midnight Fireworks Canvas
   const [bursts, setBursts] = useState<BurstPoint[]>([]);
@@ -107,57 +108,85 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
   const targetIso = `${data.targetYear || '2027'}-01-01T00:00:00`;
   const [countdown, setCountdown] = useState(() => computeElapsedSince(targetIso));
 
+  const palette = BURST_COLORS[relation];
+
+  function fireConfetti(options: confetti.Options) {
+    try {
+      confetti(options);
+    } catch {
+      // Ignore if canvas-confetti is unavailable in headless/restricted contexts
+    }
+  }
+
   useEffect(() => {
     const id = window.setInterval(() => {
       setCountdown(computeElapsedSince(targetIso));
     }, 1000);
-    return () => {
-      window.clearInterval(id);
-      if (holdIntervalRef.current !== null) window.clearInterval(holdIntervalRef.current);
-    };
+    return () => window.clearInterval(id);
   }, [targetIso]);
 
-  const palette = BURST_COLORS[relation];
+  useEffect(() => {
+    if (!isHolding || heartbeatUnlocked) return;
+    const id = window.setInterval(() => {
+      setHoldPct((prev) => Math.min(100, prev + 6));
+    }, 45);
+    return () => window.clearInterval(id);
+  }, [isHolding, heartbeatUnlocked]);
 
-  function startHeartbeatHold() {
+  useEffect(() => {
+    if (holdPct >= 100 && !heartbeatUnlocked) {
+      setIsHolding(false);
+      setHeartbeatUnlocked(true);
+      fireConfetti({ particleCount: 120, spread: 95, origin: { y: 0.5 }, colors: palette });
+    }
+  }, [holdPct, heartbeatUnlocked, palette]);
+
+  function startHeartbeatHold(e: React.PointerEvent<HTMLButtonElement>) {
     if (heartbeatUnlocked) return;
-    if (holdIntervalRef.current !== null) window.clearInterval(holdIntervalRef.current);
-    holdIntervalRef.current = window.setInterval(() => {
-      setHoldPct((prev) => {
-        const next = Math.min(100, prev + 8);
-        if (next >= 100) {
-          if (holdIntervalRef.current !== null) {
-            window.clearInterval(holdIntervalRef.current);
-            holdIntervalRef.current = null;
-          }
-          setHeartbeatUnlocked(true);
-          confetti({ particleCount: 120, spread: 95, origin: { y: 0.5 }, colors: palette });
-        }
-        return next;
-      });
-    }, 75);
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic pointer events
+    }
+    holdStartRef.current = Date.now();
+    setIsHolding(true);
+    setHoldPct((prev) => Math.min(100, prev + 16));
   }
 
-  function stopHeartbeatHold() {
-    if (holdIntervalRef.current !== null) {
-      window.clearInterval(holdIntervalRef.current);
-      holdIntervalRef.current = null;
+  function stopHeartbeatHold(e?: React.PointerEvent<HTMLButtonElement>) {
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+        }
+      } catch {
+        // Ignore
+      }
     }
-    if (!heartbeatUnlocked) {
-      setHoldPct(0);
+    setIsHolding(false);
+    // Keep accumulated progress on quick taps or pauses so 3-4 taps OR a smooth hold both reach 100%
+    if (!heartbeatUnlocked && Date.now() - holdStartRef.current < 260) {
+      setHoldPct((prev) => Math.min(100, prev + 22));
     }
+  }
+
+  function handleQuickUnlockHeartbeat() {
+    if (heartbeatUnlocked) return;
+    setIsHolding(false);
+    setHoldPct(100);
   }
 
   function handleLaunchFirework(e: React.PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const xPct = Math.max(8, Math.min(92, ((e.clientX - rect.left) / (rect.width || 1)) * 100));
-    const yPct = Math.max(10, Math.min(82, ((e.clientY - rect.top) / (rect.height || 1)) * 100));
+    const yPct = Math.max(12, Math.min(82, ((e.clientY - rect.top) / (rect.height || 1)) * 100));
     const color = palette[bursts.length % palette.length];
 
     setBursts((prev) => [...prev.slice(-14), { id: Date.now() + Math.random(), xPct, yPct, color }]);
 
-    confetti({
-      particleCount: 60,
+    fireConfetti({
+      particleCount: 65,
       spread: 85,
       startVelocity: 32,
       origin: {
@@ -177,7 +206,7 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
 
   function handleAcceptYes() {
     setYesAccepted(true);
-    confetti({ particleCount: 130, spread: 100, origin: { y: 0.55 }, colors: palette });
+    fireConfetti({ particleCount: 130, spread: 100, origin: { y: 0.55 }, colors: palette });
   }
 
   function handleSpinFortune() {
@@ -187,7 +216,7 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
     setSpinCount((c) => c + 1);
     window.setTimeout(() => {
       setRevealedWishes((prev) => (prev.includes(nextIdx) ? prev : [...prev, nextIdx]));
-      confetti({ particleCount: 65, spread: 75, origin: { y: 0.58 }, colors: palette });
+      fireConfetti({ particleCount: 65, spread: 75, origin: { y: 0.58 }, colors: palette });
     }, 650);
   }
 
@@ -335,11 +364,12 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                     Biometric Heartbeat Unlock
                   </p>
                   <p className="text-sm text-white/80">
-                    Apna angutha / finger neeche Heart Scanner par **hold** karke rakhein jab tak 100% sync na ho jaaye ♥
+                    Apna angutha / finger neeche Heart Scanner par{' '}
+                    <strong className="text-[#F2DFB1]">hold</strong> (ya 3-4 baar tap) karke 100% sync karein ♥
                   </p>
 
                   <div className="relative mx-auto flex h-36 w-36 items-center justify-center">
-                    <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90">
+                    <svg viewBox="0 0 120 120" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90">
                       <circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,0.12)" strokeWidth="6" fill="none" />
                       <circle
                         cx="60"
@@ -359,16 +389,22 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                       onPointerUp={stopHeartbeatHold}
                       onPointerLeave={stopHeartbeatHold}
                       onPointerCancel={stopHeartbeatHold}
+                      onContextMenu={(e) => e.preventDefault()}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
-                          setHoldPct(100);
-                          setHeartbeatUnlocked(true);
-                          confetti({ particleCount: 110, spread: 90, colors: palette });
+                          e.preventDefault();
+                          handleQuickUnlockHeartbeat();
                         }
                       }}
                       whileTap={{ scale: 0.94 }}
+                      style={{
+                        touchAction: 'none',
+                        WebkitTouchCallout: 'none',
+                        WebkitUserSelect: 'none',
+                        userSelect: 'none',
+                      }}
                       aria-label="Touch and hold to sync heartbeats for 2027"
-                      className="flex h-24 w-24 select-none flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#ED185F] to-[#9B1B4E] text-white shadow-[0_0_32px_rgba(237,24,95,0.7)]"
+                      className="relative z-10 flex h-24 w-24 cursor-pointer touch-none select-none flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#ED185F] to-[#9B1B4E] text-white shadow-[0_0_32px_rgba(237,24,95,0.7)]"
                     >
                       <Fingerprint className="h-9 w-9" />
                       <span className="mt-1 text-[10px] font-bold">{holdPct}%</span>
@@ -376,9 +412,22 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                   </div>
 
                   {/* Animated ECG pulse bar */}
-                  <div className="flex items-center justify-center gap-1 text-xs font-semibold text-[#FF8FAB]">
-                    <Heart className="h-3.5 w-3.5 animate-ping fill-[#ED185F]" />
-                    <span>{holdPct > 0 ? 'Syncing heartbeats for 2027...' : 'Hold to unlock'}</span>
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#FF8FAB]">
+                      <Heart className={`h-3.5 w-3.5 fill-[#ED185F] ${isHolding ? 'animate-ping' : ''}`} />
+                      <span>
+                        {holdPct > 0
+                          ? `Syncing heartbeats for ${data.targetYear}... (${holdPct}%)`
+                          : 'Hold or tap scanner to unlock'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickUnlockHeartbeat}
+                      className="text-[11px] font-semibold text-[#F2DFB1]/80 underline underline-offset-4 hover:text-[#F2DFB1]"
+                    >
+                      1-Tap Quick Unlock ♥
+                    </button>
                   </div>
                 </>
               ) : (
@@ -405,15 +454,24 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                 type="button"
                 onClick={() => {
                   setDiyaLit(true);
-                  confetti({ particleCount: 90, spread: 85, colors: palette });
+                  fireConfetti({ particleCount: 90, spread: 85, colors: palette });
                 }}
                 whileHover={{ scale: 1.07 }}
                 whileTap={{ scale: 0.94 }}
-                className="mx-auto flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 border-[#F2DFB1] bg-[#36240E] shadow-[0_0_40px_rgba(245,158,11,0.5)]"
+                className={`relative mx-auto flex h-28 w-28 cursor-pointer flex-col items-center justify-center rounded-full border-4 transition ${
+                  diyaLit
+                    ? 'border-[#FDE68A] bg-gradient-to-b from-[#6B3E11] to-[#36240E] shadow-[0_0_55px_rgba(251,191,36,0.85)]'
+                    : 'border-[#F2DFB1] bg-[#36240E] shadow-[0_0_32px_rgba(245,158,11,0.4)]'
+                }`}
               >
-                <Flame className={`h-11 w-11 ${diyaLit ? 'text-amber-300' : 'text-white/40'}`} />
-                <span className="mt-1 text-[10px] font-bold text-[#F2DFB1]">{diyaLit ? 'LIT ✨' : 'TAP DIYA'}</span>
+                <Flame className={`h-11 w-11 ${diyaLit ? 'animate-pulse text-amber-300' : 'text-white/45'}`} />
+                <span className="mt-1 text-[10px] font-bold text-[#F2DFB1]">{diyaLit ? 'BLESSINGS LIT ✨' : 'TAP DIYA'}</span>
               </motion.button>
+              {diyaLit && (
+                <p className="font-handwriting text-2xl text-[#F2DFB1]">
+                  Shubh {data.targetYear}! Ghar mein khushiyan aur shanti hamesha bani rahe ✨
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setChapter('wrapped')}
@@ -430,19 +488,45 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                 aria-label="Tap night sky to launch fireworks"
                 onPointerDown={handleLaunchFirework}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') confetti({ particleCount: 70, spread: 90, colors: palette });
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setBursts((prev) => [
+                      ...prev.slice(-14),
+                      {
+                        id: Date.now() + Math.random(),
+                        xPct: 25 + Math.random() * 50,
+                        yPct: 25 + Math.random() * 45,
+                        color: palette[prev.length % palette.length],
+                      },
+                    ]);
+                    fireConfetti({ particleCount: 70, spread: 90, colors: palette });
+                  }
                 }}
-                className="relative h-60 w-full cursor-crosshair overflow-hidden rounded-2xl border border-[#D8B467]/40 bg-[radial-gradient(circle_at_50%_100%,#2A1748_0%,#0C0A1D_72%)] select-none"
+                className="relative h-64 w-full cursor-crosshair overflow-hidden rounded-2xl border border-[#D8B467]/40 bg-[radial-gradient(circle_at_50%_100%,#2A1748_0%,#0C0A1D_72%)] select-none"
               >
                 {bursts.map((b) => (
                   <motion.div
                     key={b.id}
-                    initial={{ scale: 0.2, opacity: 1 }}
-                    animate={{ scale: 1.4, opacity: 0.9 }}
+                    initial={{ scale: 0.25, opacity: 1 }}
+                    animate={{ scale: 1.5, opacity: 0.92 }}
+                    transition={{ duration: 0.55 }}
                     style={{ left: `${b.xPct}%`, top: `${b.yPct}%` }}
                     className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                   >
-                    <span style={{ boxShadow: `0 0 26px 8px ${b.color}` }} className="block h-3 w-3 rounded-full bg-white" />
+                    <span
+                      style={{ boxShadow: `0 0 28px 10px ${b.color}` }}
+                      className="block h-3.5 w-3.5 rounded-full bg-white"
+                    />
+                    {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                      <span
+                        key={deg}
+                        style={{
+                          transform: `rotate(${deg}deg) translateY(-18px)`,
+                          backgroundColor: b.color,
+                        }}
+                        className="absolute left-1 top-1 h-3 w-1 rounded-full opacity-90"
+                      />
+                    ))}
                   </motion.div>
                 ))}
                 <div className="pointer-events-none relative z-10 flex h-full flex-col items-center justify-center px-4">
