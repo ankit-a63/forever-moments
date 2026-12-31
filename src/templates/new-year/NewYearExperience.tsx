@@ -9,16 +9,23 @@ import {
   GlassWater,
   Heart,
   Lock,
+  Music2,
+  Play,
   RotateCw,
   Sparkles,
   Stars,
+  Ticket,
   Wand2,
+  X,
 } from 'lucide-react';
 import type { GiftPayload, NewYearRelation } from '@/types/gift';
 import { computeElapsedSince } from '@/utils/dates';
+import { audioEngine } from '@/music/audioEngine';
+import { MUSIC_CATALOG } from '@/music/catalog';
 import { ScratchRevealCard } from '@/templates/shared/ScratchRevealCard';
 import { SkyLanternStage } from '@/templates/shared/SkyLanternStage';
 import { WaxSealedLetter } from '@/templates/shared/WaxSealedLetter';
+import { CoupleJhulaScene } from './CoupleJhulaScene';
 
 interface NewYearExperienceProps {
   gift: GiftPayload;
@@ -44,6 +51,17 @@ const PLAYFUL_DODGE_QUIPS = [
   'Error 404: No option disabled for us ♥',
   'Bhaag gaya! Sirf ek hi sahi jawab hai 💫',
 ];
+
+const PARTNER_HINDI_YT_SONGS = [
+  { id: 'Umqb9KENgmk', title: 'Tum Hi Ho', artist: 'Arijit Singh · Aashiqui 2' },
+  { id: 'BddP6PYo2gs', title: 'Kesariya (Romantic)', artist: 'Arijit Singh · Brahmāstra' },
+] as const;
+
+const PARTNER_LOVE_COUPONS = [
+  { title: 'Midnight Long Drive & Chai', note: 'Redeem anytime in 2027 — no excuses ♥' },
+  { title: 'Unlimited Tight Hugs Pass', note: 'Valid 24x7 whenever you miss me 💞' },
+  { title: 'Surprise Candlelight Date', note: 'Planned completely by me for us ✨' },
+] as const;
 
 export function NewYearExperience({ gift }: NewYearExperienceProps) {
   const reduceMotion = useReducedMotion();
@@ -92,10 +110,15 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
   // Spotify Wrapped Story Slide state (Chapter 2)
   const [wrappedSlide, setWrappedSlide] = useState(0);
 
-  // Playful Dodging NO Game state (Chapter 3)
+  // Playful Dodging NO Game + Love Coupons state (Chapter 3)
   const [dodgeOffset, setDodgeOffset] = useState({ x: 0, y: 0 });
   const [dodgeCount, setDodgeCount] = useState(0);
   const [yesAccepted, setYesAccepted] = useState(false);
+  const [claimedCoupons, setClaimedCoupons] = useState<Record<number, boolean>>({});
+
+  // Partner Hindi Song Jukebox state (Chapter 1)
+  const [activeYtSongId, setActiveYtSongId] = useState<string | null>(null);
+  const [activeLocalSongId, setActiveLocalSongId] = useState<string | null>(null);
 
   // 3D Flippable Polaroid state (Chapter 4)
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
@@ -198,10 +221,38 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
   }
 
   function moveDodgeButton() {
-    const nextX = (Math.random() > 0.5 ? 1 : -1) * (55 + Math.floor(Math.random() * 75));
-    const nextY = (Math.random() > 0.5 ? 1 : -1) * (25 + Math.floor(Math.random() * 50));
+    // Strictly bounded within its own lower mobile-safe zone so it NEVER overlaps YES or clips off-screen
+    const nextX = (Math.random() > 0.5 ? 1 : -1) * (32 + Math.floor(Math.random() * 36));
+    const nextY = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.floor(Math.random() * 14));
     setDodgeOffset({ x: nextX, y: nextY });
     setDodgeCount((c) => c + 1);
+  }
+
+  function handleSelectYtSong(videoId: string) {
+    audioEngine.stop(true);
+    setActiveLocalSongId(null);
+    setActiveYtSongId((prev) => (prev === videoId ? null : videoId));
+  }
+
+  function handlePlayMohabbateinLocal() {
+    setActiveYtSongId(null);
+    const track = MUSIC_CATALOG.find((t) => t.id === 'hi-dil-ki-baat') ?? MUSIC_CATALOG[0];
+    if (!track) return;
+    if (activeLocalSongId === track.id) {
+      audioEngine.stop(true);
+      setActiveLocalSongId(null);
+      return;
+    }
+    setActiveLocalSongId(track.id);
+    void audioEngine.playTrack(track, { loop: true }).catch(() => {
+      setActiveLocalSongId(null);
+    });
+  }
+
+  function handleClaimCoupon(idx: number) {
+    if (claimedCoupons[idx]) return;
+    setClaimedCoupons((prev) => ({ ...prev, [idx]: true }));
+    fireConfetti({ particleCount: 55, spread: 75, origin: { y: 0.6 }, colors: palette });
   }
 
   function handleAcceptYes() {
@@ -272,9 +323,9 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
 
   const tabs = isPartner
     ? ([
-        ['portal', '01 · Heartbeat Sync'],
+        ['portal', '01 · Jhula & Heartbeat'],
         ['wrapped', '02 · Love Wrapped'],
-        ['game', '03 · 2027 Question ♥'],
+        ['game', '03 · YES Game & Coupons ♥'],
         ['memories', '04 · Flip Polaroids & Scratch'],
         ['capsule', '05 · 2027 Love Capsule'],
       ] as const)
@@ -297,20 +348,23 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
   const activeSlide = wrappedSlides[wrappedSlide] ?? wrappedSlides[0];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      {/* Navigation Dock */}
-      <div className="mx-auto mb-8 flex max-w-3xl flex-wrap justify-center gap-1.5 rounded-2xl border border-[#F2DFB1]/25 bg-white/5 p-2 backdrop-blur-md">
-        {tabs.map(([key, label]) => (
+    <div className="mx-auto w-full max-w-4xl overflow-x-hidden px-3 py-6 pb-28 sm:px-6 sm:py-8">
+      {/* Mobile-First Thumb-Friendly Navigation Dock */}
+      <div className="mx-auto mb-6 grid max-w-3xl grid-cols-2 gap-2 rounded-2xl border border-[#F2DFB1]/25 bg-white/5 p-2 backdrop-blur-md sm:mb-8 sm:flex sm:flex-wrap sm:justify-center">
+        {tabs.map(([key, label], idx) => (
           <button
             key={key}
             type="button"
             onClick={() => setChapter(key)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+            style={{ touchAction: 'manipulation' }}
+            className={`min-h-[44px] rounded-xl px-3 py-2 text-xs font-bold leading-snug transition active:scale-[0.98] ${
+              idx === tabs.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+            } ${
               chapter === key
                 ? isPartner
                   ? 'bg-gradient-to-r from-[#ED185F] to-[#FF5874] text-white shadow-lg'
                   : 'bg-gradient-to-r from-[#D8B467] to-[#ED185F] text-white shadow-lg'
-                : 'text-white/75 hover:bg-white/10 hover:text-white'
+                : 'bg-white/5 text-white/80 hover:bg-white/10 hover:text-white sm:bg-transparent'
             }`}
           >
             {label}
@@ -319,37 +373,132 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
       </div>
 
       {/* ===================================================================== */}
-      {/* CHAPTER 1: BIOMETRIC HEARTBEAT SYNC (PARTNER) OR SKY/DIYA PORTAL     */}
+      {/* CHAPTER 1: COUPLE JHULA + HINDI SONGS + BIOMETRIC HEARTBEAT (PARTNER) */}
       {/* ===================================================================== */}
       {chapter === 'portal' && (
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`space-y-6 rounded-3xl border p-6 sm:p-9 text-center text-white shadow-2xl backdrop-blur-xl ${
+          className={`space-y-6 rounded-3xl border p-4 sm:p-8 text-center text-white shadow-2xl backdrop-blur-xl ${
             isPartner
               ? 'border-[#FF8FAB]/45 bg-[radial-gradient(circle_at_50%_18%,rgba(237,24,95,0.32),rgba(18,8,24,0.95)_74%)]'
               : 'border-[#D8B467]/45 bg-[#120E24]/90'
           }`}
         >
-          <p className="inline-flex items-center gap-2 rounded-full border border-[#F2DFB1]/35 bg-[#F2DFB1]/10 px-4 py-1 text-xs font-bold uppercase tracking-[0.24em] text-[#F2DFB1]">
+          <p className="inline-flex items-center gap-2 rounded-full border border-[#F2DFB1]/35 bg-[#F2DFB1]/10 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-[#F2DFB1]">
             {isPartner ? <Heart className="h-3.5 w-3.5 fill-[#ED185F] text-[#ED185F]" /> : <CalendarClock className="h-3.5 w-3.5" />}
             {isPartner ? `Private 2027 Portal · ${gift.recipientName || 'My Love'}` : `Happy New Year ${data.targetYear}`}
           </p>
 
-          <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight">
+          <h2 className="font-display text-2xl sm:text-5xl font-bold leading-tight">
             {data.midnightHeadline}
           </h2>
 
+          {isPartner && (
+            <>
+              {/* Animated Moonlit Couple Jhula Scene */}
+              <CoupleJhulaScene
+                recipientName={gift.recipientName}
+                senderName={gift.senderName}
+                targetYear={data.targetYear}
+              />
+
+              {/* Dedicated 2027 Partner Hindi Romantic Songs (YouTube + Mohabbatein Acoustic) */}
+              <div className="mx-auto w-full max-w-xl rounded-3xl border border-[#F2DFB1]/35 bg-white/5 p-4 sm:p-5 text-left">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Music2 className="h-4 w-4 text-[#FF8FAB]" />
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#F2DFB1]">
+                      2027 Romantic Hindi Songs · For Us
+                    </p>
+                  </div>
+                  {(activeYtSongId || activeLocalSongId) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveYtSongId(null);
+                        setActiveLocalSongId(null);
+                        audioEngine.stop(true);
+                      }}
+                      style={{ touchAction: 'manipulation' }}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-bold text-white hover:bg-[#ED185F]"
+                    >
+                      <X className="h-3 w-3" /> Stop Song
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {PARTNER_HINDI_YT_SONGS.map((song) => {
+                    const selected = activeYtSongId === song.id;
+                    return (
+                      <button
+                        key={song.id}
+                        type="button"
+                        onClick={() => handleSelectYtSong(song.id)}
+                        style={{ touchAction: 'manipulation' }}
+                        className={`flex min-h-[52px] items-center gap-2.5 rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                          selected
+                            ? 'border-[#ED185F] bg-[#ED185F]/25 ring-2 ring-[#FF8FAB]/40'
+                            : 'border-white/15 bg-white/5 hover:border-[#F2DFB1]/50'
+                        }`}
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ED185F] text-white">
+                          <Play className="h-3.5 w-3.5 translate-x-0.5" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-bold text-white">{song.title}</span>
+                          <span className="block truncate text-[10px] text-[#F2DFB1]/85">YouTube · {song.artist}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={handlePlayMohabbateinLocal}
+                    style={{ touchAction: 'manipulation' }}
+                    className={`flex min-h-[52px] items-center gap-2.5 rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                      activeLocalSongId === 'hi-dil-ki-baat'
+                        ? 'border-[#F2DFB1] bg-[#D8B467]/25 ring-2 ring-[#F2DFB1]/40'
+                        : 'border-white/15 bg-white/5 hover:border-[#F2DFB1]/50'
+                    }`}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D8B467] text-[#181728]">
+                      <Music2 className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-bold text-white">Mohabbatein Violin</span>
+                      <span className="block truncate text-[10px] text-[#F2DFB1]/85">Instant Romantic Dhun</span>
+                    </span>
+                  </button>
+                </div>
+
+                {activeYtSongId && (
+                  <div className="mt-3 overflow-hidden rounded-2xl border border-[#F2DFB1]/40 bg-black/70 p-1.5">
+                    <iframe
+                      title="2027 Romantic Hindi Song Player"
+                      src={`https://www.youtube-nocookie.com/embed/${activeYtSongId}?autoplay=1&rel=0`}
+                      className="h-44 w-full rounded-xl border-0 sm:h-48"
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      sandbox="allow-scripts allow-same-origin allow-popups"
+                    />
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
           {countdown.isFuture && (
-            <div className="mx-auto grid max-w-md grid-cols-4 gap-2.5">
+            <div className="mx-auto grid max-w-md grid-cols-4 gap-2">
               {[
                 ['Days', countdown.totalDays],
                 ['Hours', countdown.hours],
                 ['Mins', countdown.minutes],
                 ['Secs', countdown.seconds],
               ].map(([lbl, val]) => (
-                <div key={String(lbl)} className="rounded-2xl border border-[#F2DFB1]/30 bg-white/10 p-3">
-                  <p className="font-display text-3xl font-bold text-[#F2DFB1]">{val}</p>
+                <div key={String(lbl)} className="rounded-2xl border border-[#F2DFB1]/30 bg-white/10 p-2.5 sm:p-3">
+                  <p className="font-display text-2xl sm:text-3xl font-bold text-[#F2DFB1]">{val}</p>
                   <p className="text-[10px] uppercase tracking-wider text-white/70">{lbl}</p>
                 </div>
               ))}
@@ -560,38 +709,42 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
             transition={{ duration: 0.35 }}
             className={`relative overflow-hidden rounded-[2rem] border border-[#F2DFB1]/40 bg-gradient-to-br ${activeSlide.bg} p-7 sm:p-9 text-white shadow-2xl`}
           >
-            {/* Story Progress Bars */}
-            <div className="mb-8 grid grid-cols-3 gap-2">
+            {/* Story Progress Bars (large mobile hit target) */}
+            <div className="mb-6 grid grid-cols-3 gap-2">
               {wrappedSlides.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
                   aria-label={`Jump to story slide ${idx + 1}`}
                   onClick={() => setWrappedSlide(idx)}
-                  className="h-1.5 overflow-hidden rounded-full bg-white/25"
+                  style={{ touchAction: 'manipulation' }}
+                  className="py-2.5"
                 >
-                  <div
-                    className={`h-full rounded-full bg-[#F2DFB1] transition-all ${
-                      idx <= wrappedSlide ? 'w-full' : 'w-0'
-                    }`}
-                  />
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/25">
+                    <div
+                      className={`h-full rounded-full bg-[#F2DFB1] transition-all ${
+                        idx <= wrappedSlide ? 'w-full' : 'w-0'
+                      }`}
+                    />
+                  </div>
                 </button>
               ))}
             </div>
 
             <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#F2DFB1]">{activeSlide.eyebrow}</p>
-            <p className="mt-4 font-display text-5xl sm:text-6xl font-extrabold text-[#FF8FAB]">{activeSlide.bigStat}</p>
-            <h2 className="mt-3 font-display text-3xl font-bold leading-snug text-white">{activeSlide.headline}</h2>
-            <p className="mt-4 rounded-2xl border border-white/15 bg-white/10 p-4 font-handwriting text-2xl leading-relaxed text-[#FAF6F0]">
+            <p className="mt-4 font-display text-4xl sm:text-6xl font-extrabold text-[#FF8FAB]">{activeSlide.bigStat}</p>
+            <h2 className="mt-3 font-display text-2xl sm:text-3xl font-bold leading-snug text-white">{activeSlide.headline}</h2>
+            <p className="mt-4 rounded-2xl border border-white/15 bg-white/10 p-4 font-handwriting text-xl sm:text-2xl leading-relaxed text-[#FAF6F0]">
               “{activeSlide.sub}”
             </p>
 
-            <div className="mt-8 flex items-center justify-between gap-3">
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 disabled={wrappedSlide === 0}
                 onClick={() => setWrappedSlide((s) => Math.max(0, s - 1))}
-                className="rounded-full border border-white/25 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-35"
+                style={{ touchAction: 'manipulation' }}
+                className="min-h-[44px] rounded-full border border-white/25 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-35"
               >
                 ← Prev Slide
               </button>
@@ -600,7 +753,8 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                 <button
                   type="button"
                   onClick={() => setWrappedSlide((s) => s + 1)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#F2DFB1] px-6 py-2.5 text-xs font-bold text-[#181728] hover:bg-white"
+                  style={{ touchAction: 'manipulation' }}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#F2DFB1] px-6 py-2.5 text-xs font-bold text-[#181728] hover:bg-white"
                 >
                   Next Story <ChevronRight className="h-4 w-4" />
                 </button>
@@ -608,7 +762,8 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                 <button
                   type="button"
                   onClick={() => setChapter('game')}
-                  className="fm-cta-pink inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-xs font-bold text-white"
+                  style={{ touchAction: 'manipulation' }}
+                  className="fm-cta-pink inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-6 py-2.5 text-xs font-bold text-white"
                 >
                   {isPartner ? 'Next: Play Catch-the-YES ♥ →' : 'Next Stage →'}
                 </button>
@@ -624,60 +779,103 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
       {chapter === 'game' && (
         <div className="space-y-6">
           {isPartner || isFriend ? (
-            <div className="relative overflow-hidden rounded-3xl border border-[#F2DFB1]/45 bg-[radial-gradient(circle_at_50%_20%,rgba(237,24,95,0.28),rgba(21,20,36,0.96)_72%)] p-8 sm:p-12 text-center text-white shadow-2xl">
+            <div className="relative overflow-hidden rounded-3xl border border-[#F2DFB1]/45 bg-[radial-gradient(circle_at_50%_20%,rgba(237,24,95,0.28),rgba(21,20,36,0.96)_72%)] p-5 sm:p-10 text-center text-white shadow-2xl">
               {!yesAccepted ? (
                 <>
                   <p className="text-xs font-bold uppercase tracking-[0.26em] text-[#F2DFB1]">
                     {isPartner ? 'Important 2027 Question ♥' : '2027 Friendship Pact'}
                   </p>
-                  <h2 className="mt-3 font-display text-3xl sm:text-5xl font-bold leading-tight">
+                  <h2 className="mt-3 font-display text-2xl sm:text-5xl font-bold leading-tight">
                     {isPartner
                       ? `Will you keep making me fall for you & stay mine all of ${data.targetYear}?`
                       : `Pakka 2027 mein hum woh pending trip cancel nahi karenge?`}
                   </h2>
 
                   {dodgeCount > 0 && (
-                    <p className="mt-3 font-handwriting text-2xl text-[#FF8FAB]">
+                    <p className="mt-3 font-handwriting text-xl sm:text-2xl text-[#FF8FAB]">
                       {PLAYFUL_DODGE_QUIPS[(dodgeCount - 1) % PLAYFUL_DODGE_QUIPS.length]}
                     </p>
                   )}
 
-                  <div className="relative mt-9 flex min-h-[120px] flex-wrap items-center justify-center gap-4">
+                  {/* Separated Safe Zones so YES and dodging NO never overlap on mobile */}
+                  <div className="mt-7 flex flex-col items-center gap-4">
                     <button
                       type="button"
                       onClick={handleAcceptYes}
-                      className="fm-cta-pink z-10 inline-flex items-center gap-2 rounded-full px-9 py-4 text-base font-bold text-white shadow-xl transition hover:scale-105"
+                      style={{ touchAction: 'manipulation' }}
+                      className="fm-cta-pink z-10 inline-flex min-h-[54px] w-full max-w-xs items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-bold text-white shadow-xl transition active:scale-[0.98] hover:scale-105"
                     >
                       <Heart className="h-5 w-5 fill-white" />
                       {isPartner ? `YES, Forever in ${data.targetYear}! ♥` : 'PAKKA YES! 💯'}
                     </button>
 
-                    <motion.button
-                      type="button"
-                      animate={{ x: dodgeOffset.x, y: dodgeOffset.y }}
-                      transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-                      onMouseEnter={moveDodgeButton}
-                      onPointerDown={moveDodgeButton}
-                      onClick={moveDodgeButton}
-                      className="rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white/80"
-                    >
-                      {isPartner ? 'Sochunga / No 😜' : 'Bahana Banauga 😜'}
-                    </motion.button>
+                    <div className="relative flex h-28 w-full max-w-xs items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+                      <motion.button
+                        type="button"
+                        animate={{ x: dodgeOffset.x, y: dodgeOffset.y }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+                        onMouseEnter={moveDodgeButton}
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          moveDodgeButton();
+                        }}
+                        onClick={moveDodgeButton}
+                        style={{ touchAction: 'manipulation' }}
+                        className="min-h-[44px] rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white/85"
+                      >
+                        {isPartner ? 'Sochunga / No 😜' : 'Bahana Banauga 😜'}
+                      </motion.button>
+                    </div>
                   </div>
                 </>
               ) : (
                 <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-5">
                   <Sparkles className="mx-auto h-12 w-12 text-[#F2DFB1]" />
-                  <h2 className="font-display text-4xl font-bold text-[#F2DFB1]">
+                  <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#F2DFB1]">
                     {isPartner ? `Deal Sealed for ${data.targetYear}! ♥` : 'Screenshot Le Lo — Pact Locked!'}
                   </h2>
-                  <p className="mx-auto max-w-md font-handwriting text-3xl text-white">
+                  <p className="mx-auto max-w-md font-handwriting text-2xl sm:text-3xl text-white">
                     “{data.toastMessage}”
                   </p>
+
+                  {isPartner && (
+                    <div className="mx-auto mt-5 max-w-xl space-y-3 rounded-2xl border border-[#FF8FAB]/35 bg-white/5 p-4 text-left">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#F2DFB1]">
+                        <Ticket className="h-4 w-4 text-[#FF8FAB]" />
+                        Tap to Claim Your {data.targetYear} Love Coupons ♥
+                      </div>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                        {PARTNER_LOVE_COUPONS.map((coupon, idx) => {
+                          const claimed = Boolean(claimedCoupons[idx]);
+                          return (
+                            <button
+                              key={coupon.title}
+                              type="button"
+                              onClick={() => handleClaimCoupon(idx)}
+                              style={{ touchAction: 'manipulation' }}
+                              className={`min-h-[76px] rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                                claimed
+                                  ? 'border-[#F2DFB1] bg-[#ED185F]/30'
+                                  : 'border-dashed border-white/25 bg-white/5 hover:border-[#FF8FAB]'
+                              }`}
+                            >
+                              <p className="text-xs font-bold text-white">{coupon.title}</p>
+                              <p className="mt-1 text-[11px] text-white/75">{coupon.note}</p>
+                              <span className="mt-2 inline-block rounded-full bg-[#F2DFB1]/20 px-2 py-0.5 text-[10px] font-bold text-[#F2DFB1]">
+                                {claimed ? 'CLAIMED ♥' : 'Tap to Claim'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setChapter('memories')}
-                    className="fm-cta-pink rounded-full px-8 py-3.5 text-sm font-bold text-white"
+                    style={{ touchAction: 'manipulation' }}
+                    className="fm-cta-pink min-h-[48px] rounded-full px-8 py-3.5 text-sm font-bold text-white"
                   >
                     Next: Flip Polaroids &amp; Scratch Secret Voucher →
                   </button>
@@ -710,9 +908,10 @@ export function NewYearExperience({ gift }: NewYearExperienceProps) {
                     type="button"
                     onClick={() => {
                       setClinked(true);
-                      confetti({ particleCount: 90, spread: 85, colors: palette });
+                      fireConfetti({ particleCount: 90, spread: 85, colors: palette });
                     }}
-                    className="mb-6 rounded-full bg-[#F2DFB1] px-6 py-2 text-xs font-bold text-[#181728]"
+                    style={{ touchAction: 'manipulation' }}
+                    className="mb-6 min-h-[44px] rounded-full bg-[#F2DFB1] px-6 py-2.5 text-xs font-bold text-[#181728]"
                   >
                     Cheers to {data.targetYear}! 🥂
                   </button>

@@ -274,9 +274,38 @@ export function SmartMusicSelector({ occasion, value, onChange }: SmartMusicSele
                 className="mt-2 w-full rounded-xl border border-navy-950/15 bg-white px-3.5 py-2 text-sm text-navy-950"
               />
               <p className="mt-1.5 text-[11px] leading-relaxed text-[#5E535D]">
-                Want an official vocal song (like Arijit Singh&apos;s <em>Tum Hi Ho</em>, <em>Kesariya</em>, or{' '}
-                <em>Agar Tum Saath Ho</em>)? Paste its official YouTube or Spotify track link here so it plays cleanly inside the gift.
+                1-Tap Hindi Romantic YouTube Presets:
               </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Tum Hi Ho (Arijit)', url: 'https://www.youtube.com/watch?v=Umqb9KENgmk' },
+                  { label: 'Kesariya (Arijit)', url: 'https://www.youtube.com/watch?v=BddP6PYo2gs' },
+                  { label: 'Tera Ban Jaunga', url: 'https://www.youtube.com/watch?v=Qdz5n1Xe5Qo' },
+                ].map((preset) => (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => {
+                      audioEngine.stop(true);
+                      setLinkError(null);
+                      onChange({
+                        ...value,
+                        enabled: true,
+                        trackId: null,
+                        customUrl: preset.url,
+                        trackTitle: `${preset.label} (YouTube)`,
+                      });
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      value.customUrl === preset.url
+                        ? 'border-violet-brand bg-violet-brand text-white'
+                        : 'border-navy-950/15 bg-white text-navy-950 hover:border-violet-brand'
+                    }`}
+                  >
+                    ▶ {preset.label}
+                  </button>
+                ))}
+              </div>
               {linkError && <p className="mt-1 text-xs font-medium text-rose-700">{linkError}</p>}
             </div>
           </div>

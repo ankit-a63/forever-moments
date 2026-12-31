@@ -98,8 +98,12 @@ export function MusicPlayerBar({
         <div className="overflow-hidden rounded-2xl border border-[#D8B467]/50 bg-[#181728] p-2 shadow-2xl">
           <iframe
             title="Embedded gift music"
-            src={externalCheck.embedUrl}
-            className="h-24 w-72 rounded-xl border-0"
+            src={
+              externalCheck.provider === 'youtube'
+                ? `${externalCheck.embedUrl}?autoplay=1&rel=0`
+                : externalCheck.embedUrl
+            }
+            className="h-24 w-72 max-w-[82vw] rounded-xl border-0"
             allow="autoplay; encrypted-media"
             sandbox="allow-scripts allow-same-origin allow-popups"
           />

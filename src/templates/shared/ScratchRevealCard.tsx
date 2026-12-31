@@ -119,13 +119,20 @@ export function ScratchRevealCard({
             ref={canvasRef}
             onPointerDown={(e) => {
               scratchingRef.current = true;
-              e.currentTarget.setPointerCapture(e.pointerId);
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // Ignore synthetic capture failures
+              }
               scratchAt(e.clientX, e.clientY);
             }}
             onPointerMove={(e) => {
               if (scratchingRef.current) scratchAt(e.clientX, e.clientY);
             }}
             onPointerUp={() => {
+              scratchingRef.current = false;
+            }}
+            onPointerCancel={() => {
               scratchingRef.current = false;
             }}
             className="absolute inset-0 h-full w-full cursor-crosshair touch-none"
